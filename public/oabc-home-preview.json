@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "generatedAt": "2026-12-06T08:42:00+07:00",
+  "state": "ready",
+  "source": {
+    "label": "Orca",
+    "checkedAt": "08:42 ICT",
+    "offline": false
+  },
+  "needsYou": [
+    {
+      "itemNumber": 3104,
+      "project": "Atlas Index",
+      "status": "needs-you",
+      "title": {
+        "en": "Choose the Atlas rollout window",
+        "th": "เลือกช่วงเวลาเปิดใช้ Atlas"
+      },
+      "question": {
+        "en": "Should the indexing job run before the pilot starts?",
+        "th": "งานทำดัชนีควรเริ่มก่อนรอบนำร่องหรือไม่"
+      },
+      "options": {
+        "en": ["Before pilot", "After pilot"],
+        "th": ["ก่อนนำร่อง", "หลังนำร่อง"]
+      }
+    },
+    {
+      "itemNumber": 3107,
+      "project": "Atlas Index",
+      "status": "needs-you",
+      "title": {
+        "en": "Review recovery scope",
+        "th": "ตรวจขอบเขตการกู้คืน"
+      },
+      "question": {
+        "en": "Include the local review profile in the drill?",
+        "th": "ควรใส่โปรไฟล์ตรวจสอบในเครื่องลงในซ้อมกู้คืนหรือไม่"
+      },
+      "options": {
+        "en": ["Include", "Keep current scope"],
+        "th": ["รวมโปรไฟล์นี้", "คงขอบเขตเดิม"]
+      }
+    }
+  ],
+  "quota": [
+    {
+      "provider": "OpenAI",
+      "status": "unknown",
+      "label": { "en": "● Active · quota unknown", "th": "● ใช้งานอยู่ · ไม่ทราบโควตา" },
+      "detail": {
+        "en": "5h and weekly usage unavailable. Saved order is preserved for eligible roles.",
+        "th": "อ่านยอด 5 ชม. และรายสัปดาห์ไม่ได้ ใช้ลำดับเดิมกับบทบาทที่มีสิทธิ์"
+      },
+      "progress": null
+    },
+    {
+      "provider": "Anthropic",
+      "status": "mismatch",
+      "label": { "en": "⚠ Account mismatch", "th": "⚠ บัญชีไม่ตรงกัน" },
+      "detail": {
+        "en": "Unverified readings excluded. Workers skip this reserve provider while quota is unknown.",
+        "th": "ไม่นำค่าที่ยืนยันไม่ได้มาคำนวณ เวิร์กเกอร์จะข้ามผู้ให้บริการสำรองรายนี้เมื่อไม่ทราบโควตา"
+      },
+      "progress": null
+    },
+    {
+      "provider": "Gemini",
+      "status": "stop",
+      "label": { "en": "■ Stop", "th": "■ หยุด" },
+      "detail": {
+        "en": "Verified · 5h 92% used / stop 90% · Resets 11:15 ICT",
+        "th": "ยืนยันแล้ว · ใช้ 5 ชม. 92% / หยุดที่ 90% · รีเซ็ต 11:15 ICT"
+      },
+      "progress": { "value": 92, "max": 100 }
+    }
+  ],
+  "bots": [
+    {
+      "name": "Celadon",
+      "status": "working",
+      "label": { "en": "● Working", "th": "● กำลังทำงาน" }
+    },
+    {
+      "name": "Iris",
+      "status": "waiting",
+      "label": { "en": "◷ Waiting", "th": "◷ รอคำตอบ" }
+    }
+  ],
+  "backup": {
+    "name": { "en": "Daily bots", "th": "สำรองบอทรายวัน" },
+    "status": "verified",
+    "label": { "en": "✓ Verified", "th": "✓ ตรวจสอบแล้ว" },
+    "detail": {
+      "en": "06 Dec 2026, 03:00 ICT · Next due tomorrow at 03:00",
+      "th": "6 ธ.ค. 2026 03:00 ICT · รอบถัดไปพรุ่งนี้ 03:00"
+    }
+  }
+}

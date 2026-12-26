@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Orca Agentic Bot Console",
+  "version": "2.0.0",
+  "identifier": "com.orca.oabc",
+  "build": {
+    "beforeBuildCommand": "npm run build && node scripts/verify-production-dist.mjs && node scripts/verify-production-package.mjs",
+    "beforeBundleCommand": "node scripts/oabc-swap-helper-pin.mjs src-tauri/target/release/orca-console.exe",
+    "frontendDist": "../public"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../dist/": "server/dist/",
+      "../public/": "server/public/",
+      "../bot-system/templates/rules/": "server/bot-system/templates/rules/",
+      "../THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt",
+      "../oabc-swap-helper-pin.json": "server/oabc-swap-helper-pin.json",
+      "../package.json": "server/package.json"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBEM0EyRURDNjIzMkNGNzcKUldSM3p6SmkzQzQ2RFZDNklHY0pTREpFYlFmZFJEV1FUYUJQT20yQllyUEU0cWRSdzRMdjJHTXgK",
+      "endpoints": [
+        "https://github.com/4ek-1/orca-agentic-bot-console/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

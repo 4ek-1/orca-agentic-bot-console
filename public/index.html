@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f141c">
+<title>Orca Console</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/oabc.css">
+</head>
+<body>
+<div id="boot" class="boot" role="status" data-i18n-en="Loading Orca Console…" data-i18n-th="กำลังโหลด Orca Console…">กำลังโหลด Orca Console…</div>
+
+<main id="auth" class="auth hidden" aria-labelledby="authBrand">
+  <div class="auth-brand">
+    <div class="logo" aria-hidden="true">OC</div>
+    <h1 id="authBrand">Orca Console</h1>
+    <p data-i18n-en="Manage model profiles for your bot team" data-i18n-th="จัดการโปรไฟล์โมเดลของทีมบอท">จัดการโปรไฟล์โมเดลของทีมบอท</p>
+  </div>
+
+  <div id="settingsErrorBox" class="alert danger hidden" role="alert" data-i18n-en="The settings file (settings.json) is corrupt or unreadable. For safety, access is temporarily locked. Check or restore the file from the backups folder on the main PC (%USERPROFILE%\.orca\console-data\backups\)." data-i18n-th="ไฟล์ตั้งค่า settings.json เสียหายหรือไม่สามารถอ่านได้ เพื่อความปลอดภัยระบบจึงล็อกการเข้าถึงชั่วคราว กรุณาตรวจสอบหรือกู้คืนไฟล์จากโฟลเดอร์ backups บนเครื่องคอมหลัก (%USERPROFILE%\.orca\console-data\backups\)">ไฟล์ตั้งค่า settings.json เสียหายหรือไม่สามารถอ่านได้ เพื่อความปลอดภัยระบบจึงล็อกการเข้าถึงชั่วคราว
+    กรุณาตรวจสอบหรือกู้คืนไฟล์จากโฟลเดอร์ backups บนเครื่องคอมหลัก
+    (%USERPROFILE%\.orca\console-data\backups\)</div>
+
+  <div class="card auth-card">
+    <div class="auth-tabs" role="tablist" data-i18n-aria-en="Sign-in method" data-i18n-aria-th="วิธีเข้าสู่ระบบ" aria-label="วิธีเข้าสู่ระบบ">
+      <button type="button" role="tab" id="tabPair" data-authtab="pair" aria-controls="pairPane" aria-selected="true" data-i18n-en="Pair with a phone code" data-i18n-th="จับคู่มือถือด้วยรหัส">จับคู่มือถือด้วยรหัส</button>
+      <button type="button" role="tab" id="tabPassword" data-authtab="password" aria-controls="passwordPane" aria-selected="false" data-i18n-en="Password (backup)" data-i18n-th="รหัสผ่าน (สำรอง)">รหัสผ่าน (สำรอง)</button>
+    </div>
+
+    <div id="authNotice" class="alert hidden" role="status"></div>
+    <div id="authLockout" class="lockout hidden" role="alert"></div>
+
+    <form id="pairForm" class="auth-pane" role="tabpanel" aria-labelledby="tabPair" novalidate>
+      <p class="hint" data-i18n-en="Pairing code (from the “Pair a phone” button on the main PC) — no password needed" data-i18n-th="รหัสจับคู่ (จากปุ่ม “จับคู่มือถือ” บนเครื่องคอม) — ไม่ต้องพิมพ์รหัสผ่าน">รหัสจับคู่ (จากปุ่ม “จับคู่มือถือ” บนเครื่องคอม) — ไม่ต้องพิมพ์รหัสผ่าน</p>
+      <label class="field">
+        <span data-i18n-en="Pairing code" data-i18n-th="รหัสจับคู่">รหัสจับคู่</span>
+        <input id="pairCode" name="code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="64" required>
+      </label>
+      <label class="field">
+        <span data-i18n-en="Name this device (shown in Settings on the main PC)" data-i18n-th="ชื่ออุปกรณ์นี้ (แสดงในหน้าตั้งค่าบนคอม)">ชื่ออุปกรณ์นี้ (แสดงในหน้าตั้งค่าบนคอม)</span>
+        <input id="pairDeviceName" name="deviceName" type="text" autocomplete="off" maxlength="80" data-i18n-placeholder-en="Main phone" data-i18n-placeholder-th="มือถือหลัก" placeholder="มือถือหลัก">
+      </label>
+      <button id="pairSubmit" class="primary block" type="submit" data-i18n-en="Confirm this device pairing" data-i18n-th="ยืนยันจับคู่อุปกรณ์นี้">ยืนยันจับคู่อุปกรณ์นี้</button>
+      <p id="pairError" class="form-error hidden" role="alert"></p>
+    </form>
+
+    <form id="passwordForm" class="auth-pane hidden" role="tabpanel" aria-labelledby="tabPassword" novalidate>
+      <label class="field">
+        <span data-i18n-en="Password" data-i18n-th="รหัสผ่าน">รหัสผ่าน</span>
+        <span class="input-with-button">
+          <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
+          <button type="button" id="passwordToggle" class="ghost small" data-i18n-en="Show" data-i18n-th="แสดง" data-i18n-aria-en="Show password" data-i18n-aria-th="แสดงรหัสผ่าน" data-i18n-title-en="Show or hide the password" data-i18n-title-th="แสดงหรือซ่อนรหัสผ่าน" aria-label="แสดงรหัสผ่าน">แสดง</button>
+        </span>
+      </label>
+      <label id="rememberRow" class="check">
+        <input id="rememberMe" type="checkbox" checked>
+        <span data-i18n-en="Keep me signed in on this device for 30 days" data-i18n-th="จำการเข้าสู่ระบบบนเครื่องนี้ไว้ 30 วัน">จำการเข้าสู่ระบบบนเครื่องนี้ไว้ 30 วัน</span>
+      </label>
+      <label id="confirmRow" class="field hidden">
+        <span data-i18n-en="Confirm password" data-i18n-th="ยืนยันรหัสผ่าน">ยืนยันรหัสผ่าน</span>
+        <input id="passwordConfirm" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+      </label>
+      <label id="setupPcNoPasswordRow" class="check hidden">
+        <input id="setupPcNoPassword" type="checkbox">
+        <span><span data-i18n-en="Do not ask for a password when opened on this PC" data-i18n-th="ไม่ต้องถามรหัสผ่านเมื่อเปิดบนเครื่องคอมนี้">ไม่ต้องถามรหัสผ่านเมื่อเปิดบนเครื่องคอมนี้</span><br><span class="hint" data-i18n-en="(Phones and remote access always require authentication)" data-i18n-th="(มือถือและช่องทางระยะไกลยังบังคับยืนยันตัวตนเสมอ)">(มือถือและช่องทางระยะไกลยังบังคับยืนยันตัวตนเสมอ)</span></span>
+      </label>
+      <p id="passwordRules" class="hint" data-i18n-en="Password 8–128 characters" data-i18n-th="รหัสผ่าน 8–128 ตัวอักษร">รหัสผ่าน 8–128 ตัวอักษร</p>
+      <button id="passwordSubmit" class="primary block" type="submit" data-i18n-en="Sign in" data-i18n-th="เข้าสู่ระบบ">เข้าสู่ระบบ</button>
+      <p id="forgotPasswordWrap" class="hint hidden" style="text-align:center;margin-top:8px">
+        <button type="button" id="forgotPasswordLink" class="ghost small" data-i18n-en="Forgot password?" data-i18n-th="ลืมรหัสผ่าน?">ลืมรหัสผ่าน?</button>
+      </p>
+      <p id="passwordError" class="form-error hidden" role="alert"></p>
+    </form>
+  </div>
+
+  <p class="auth-foot" data-i18n-en="Runs 100% on this machine · no CDN · nothing leaves the device" data-i18n-th="ทำงานในเครื่อง 100% · ไม่ใช้ CDN · ไม่ส่งข้อมูลออกนอกเครื่อง">ทำงานในเครื่อง 100% · ไม่ใช้ CDN · ไม่ส่งข้อมูลออกนอกเครื่อง</p>
+</main>
+
+<div id="shell" class="shell hidden">
+
+  <!-- OABC P2 shell + Home. Visual source: Wednesday R2 mocks only. -->
+  <div id="oabcSurface" class="oabc-shell" data-lang="th" data-theme="light" lang="th">
+    <a class="oabc-skip" href="#oabcMain"><span class="oabc-i18n-en">Skip to content</span><span class="oabc-i18n-th">ข้ามไปเนื้อหา</span></a>
+    <div class="oabc-shell-body">
+      <aside id="oabcRail" class="oabc-rail">
+        <div class="oabc-rail-brand">
+          <img class="oabc-rail-logo oabc-rail-logo-light" src="/assets/brand/OABC-logo-light.svg" alt="">
+          <img class="oabc-rail-logo oabc-rail-logo-dark" src="/assets/brand/OABC-logo-dark.svg" alt="">
+          <strong aria-label="Orca Agentic Bot Console">OABC</strong>
+        </div>
+        <nav class="oabc-nav" aria-label="Main navigation">
+          <a href="#home" data-page="home" aria-current="page"><span class="oabc-navicon" aria-hidden="true">⌂</span><span class="oabc-i18n-en">Home</span><span class="oabc-i18n-th">หน้าหลัก</span></a>
+          <a href="#projects" data-page="projects"><span class="oabc-navicon" aria-hidden="true">▱</span><span class="oabc-i18n-en">Projects</span><span class="oabc-i18n-th">โปรเจกต์</span></a>
+          <a href="#bots" data-page="bots"><span class="oabc-navicon" aria-hidden="true">◉</span><span class="oabc-i18n-en">Bots</span><span class="oabc-i18n-th">บอท</span></a>
+          <a href="#tools" data-page="tools"><span class="oabc-navicon" aria-hidden="true">◇</span><span class="oabc-i18n-en">Tools</span><span class="oabc-i18n-th">เครื่องมือ</span></a>
+          <a href="#history" data-page="history"><span class="oabc-navicon" aria-hidden="true">◷</span><span class="oabc-i18n-en">History / Reports</span><span class="oabc-i18n-th">ประวัติ / รายงาน</span></a>
+          <a href="#settings" data-page="settings"><span class="oabc-navicon" aria-hidden="true">⚙</span><span class="oabc-i18n-en">Settings</span><span class="oabc-i18n-th">ตั้งค่า</span></a>
+          <a href="#help" data-page="help"><span class="oabc-navicon" aria-hidden="true">?</span><span class="oabc-i18n-en">Help</span><span class="oabc-i18n-th">ช่วยเหลือ</span></a>
+        </nav>
+        <button type="button" class="oabc-drawer-close" data-drawer-close><span class="oabc-i18n-en">Close menu</span><span class="oabc-i18n-th">ปิดเมนู</span></button>
+      </aside>
+      <button type="button" id="oabcScrim" class="oabc-scrim" aria-label="Close menu" hidden></button>
+
+      <div class="oabc-shell">
+        <header class="oabc-top">
+          <button type="button" id="oabcMenu" class="oabc-menu" aria-controls="oabcRail" aria-expanded="false" aria-label="Menu">☰ <span class="oabc-i18n-en">Menu</span><span class="oabc-i18n-th">เมนู</span></button>
+          <img class="oabc-top-brand" src="/assets/brand/OABC-app-icon.svg" alt="Orca Agentic Bot Console" width="24" height="24">
+          <button type="button" id="oabcSearchButton" class="oabc-search" aria-haspopup="dialog" aria-controls="oabcPalette">
+            <span>⌕ <span class="oabc-search-long"><span class="oabc-i18n-en">Search console</span><span class="oabc-i18n-th">ค้นหาในคอนโซล</span></span><span class="oabc-search-short"><span class="oabc-i18n-en">Search</span><span class="oabc-i18n-th">ค้นหา</span></span></span>
+            <kbd>Ctrl+K</kbd>
+          </button>
+          <span id="oabcModeBadge" class="oabc-tag oabc-preview" data-mode="preview" title="Preview data · Synthetic fixture">● <span class="oabc-preview-text"><span class="oabc-i18n-en" data-mode-label-en>Preview data</span><span class="oabc-i18n-th" data-mode-label-th>ข้อมูลตัวอย่าง</span></span></span>
+          <button type="button" id="oabcTheme" class="oabc-icon-button" aria-label="Change theme">◐</button>
+          <button type="button" id="oabcLang" class="oabc-icon-button" aria-label="Change language">EN / TH</button>
+        </header>
+
+        <main id="oabcMain" class="oabc-main" tabindex="-1">
+          <section id="oabcPageHome" aria-label="Home">
+            <div id="oabcHome"><p class="oabc-small" role="status">Loading Home…</p></div>
+          </section>
+          <section id="oabcPageComing" hidden>
+            <div id="oabcComing"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div id="oabcPalette" class="oabc-modal" role="dialog" aria-modal="true" aria-labelledby="oabcPaletteTitle" aria-hidden="true" hidden>
+      <div class="oabc-modal-panel">
+        <div class="oabc-modal-head">
+          <h2 id="oabcPaletteTitle"><span class="oabc-i18n-en">Search commands</span><span class="oabc-i18n-th">ค้นหาคำสั่ง</span></h2>
+          <button type="button" data-close-palette><span class="oabc-i18n-en">Close</span><span class="oabc-i18n-th">ปิด</span></button>
+        </div>
+        <input id="oabcPaletteInput" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="oabcPaletteResults" aria-label="Search commands" autocomplete="off" spellcheck="false">
+        <p class="oabc-small"><span class="oabc-i18n-en">Settings and tools</span><span class="oabc-i18n-th">การตั้งค่าและเครื่องมือ</span></p>
+        <div id="oabcPaletteResults" class="oabc-palette-list" role="listbox" aria-label="Search results"></div>
+        <p id="oabcPaletteEmpty" class="oabc-small" hidden><span class="oabc-i18n-en">No matching command. Clear the search to see everything.</span><span class="oabc-i18n-th">ไม่พบคำสั่งที่ตรงกัน ล้างคำค้นเพื่อดูทั้งหมด</span></p>
+        <p class="oabc-small"><span class="oabc-i18n-en">↑ ↓ Select · Enter Open · Esc Close</span><span class="oabc-i18n-th">↑ ↓ เลือก · Enter เปิด · Esc ปิด</span></p>
+      </div>
+    </div>
+    <div id="oabcStatus" class="oabc-toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Existing console stays reachable until the later chunks replace each page. -->
+  <div id="legacySurface" class="hidden" data-lang="th" lang="th">
+    <a class="skip-link" href="#view">ข้ามไปยังเนื้อหาหลัก</a>
+    <header class="topbar">
+      <div class="brand-mini">
+        <span class="logo small" aria-hidden="true">OC</span>
+        <span class="brand-name">Orca Console</span>
+        <span id="remoteBadge" class="pill hidden" aria-live="polite"></span>
+      </div>
+      <nav id="topnav" class="topnav" aria-label="เมนูหลัก">
+        <button type="button" data-tab="profile">โปรไฟล์</button>
+        <button type="button" data-tab="blocked">รายการห้ามใช้</button>
+        <button type="button" data-tab="departments">แผนก</button>
+        <button type="button" data-tab="settings">การตั้งค่า</button>
+      </nav>
+      <div class="topbar-actions">
+        <button id="oabcBackHome" type="button" class="ghost" title="กลับไป OABC Home" aria-label="กลับไป OABC Home">OABC</button>
+        <button id="pcAutoLoginBadge" type="button" class="pill ok hidden" title="คลิกเพื่อตั้งค่าความปลอดภัย">เข้าอัตโนมัติบนคอมนี้</button>
+        <button id="legacyLang" type="button" class="ghost" aria-label="Change language (EN/TH)">EN / TH</button>
+        <button id="logout" type="button" class="ghost">ออกจากระบบ</button>
+      </div>
+    </header>
+
+    <section id="quotaStrip" class="quota-strip" aria-label="โควตาปัจจุบัน"></section>
+
+    <div id="view" class="view" tabindex="-1"></div>
+
+    <nav id="bottomnav" class="bottomnav" aria-label="เมนูหลัก (มือถือ)">
+      <button type="button" data-tab="profile"><span aria-hidden="true">▤</span>โปรไฟล์</button>
+      <button type="button" data-tab="blocked"><span aria-hidden="true">⊘</span>ห้ามใช้</button>
+      <button type="button" data-tab="departments"><span aria-hidden="true">▦</span>แผนก</button>
+      <button type="button" data-tab="settings"><span aria-hidden="true">⚙</span>ตั้งค่า</button>
+    </nav>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<div id="modalRoot" class="modal-root"></div>
+
+<script src="/components/qr-svg.js"></script>
+<script src="/components/choice-list.js"></script>
+<script src="/components/department-card.js"></script>
+<script src="/components/blocked-panel.js"></script>
+<script src="/components/departments-panel.js"></script>
+<script src="/components/settings-panel.js"></script>
+<script src="/components/pairing-modal.js"></script>
+<script src="/components/quota-strip.js"></script>
+<script src="/components/render-gate.js"></script>
+<script src="/components/profile-editor-state.js"></script>
+<script src="/app.js"></script>
+<script src="/oabc.js"></script>
+</body>
+</html>

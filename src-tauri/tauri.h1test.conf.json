@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Orca Console H1 Test",
+  "identifier": "com.orca.console.h1test",
+  "build": {
+    "beforeBuildCommand": ""
+  },
+  "app": {
+    "windows": []
+  },
+  "bundle": {
+    "active": false,
+    "createUpdaterArtifacts": false,
+    "targets": []
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "http://127.0.0.1:9/h1-test-no-updater.json"
+      ]
+    }
+  }
+}
