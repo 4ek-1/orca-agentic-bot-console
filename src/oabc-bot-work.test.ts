@@ -207,6 +207,36 @@ test('a phone gets names, states and counts, and nothing a bot wrote', async () 
   assert.ok(phoneSummary(opaque, true).bots.every((bot) => bot.name === null), 'an opaque label is not a name');
 });
 
+test('when Orca closes, the last good answer stays with its own time, and a phone still gets no text', async () => {
+  let now = T0;
+  let open = true;
+  const orca = fakeOrca({ Alpha: [ASK, WORK], Beta: [WORK] });
+  const service = new OabcBotWorkService((async (...args: Parameters<CliRunner>) => {
+    if (!open) throw Object.assign(new Error('closed'), { code: 'ENOENT' });
+    return orca(...args);
+  }) as CliRunner, () => now);
+  const before = await service.readSnapshot({ ...named, fresh: true });
+  assert.equal(before.last, undefined);
+  open = false;
+  now += 60 * 60_000;
+  const after = await service.readSnapshot({ ...named, fresh: true });
+  assert.equal(after.state, 'unavailable');
+  assert.deepEqual(after.bots, []);
+  assert.equal(after.last?.observedAt, before.observedAt);
+  assert.deepEqual(after.last?.bots, before.bots);
+  assert.deepEqual(after.last?.asks, before.asks.map((ask) => ({ ...ask, canOpen: false })));
+  const summary = phoneSummary(after, true);
+  assert.equal(summary.waiting, 0);
+  assert.equal(summary.last?.waiting, 1);
+  for (const bot of summary.last?.bots ?? []) assert.deepEqual(Object.keys(bot).sort(), ['name', 'status', 'waiting']);
+  assert.doesNotMatch(JSON.stringify(summary.last?.bots), /colour|icon|Blue|Calm|ask_|raw-/);
+  open = true;
+  now += 60_000;
+  assert.equal((await service.readSnapshot({ ...named, fresh: true })).last, undefined);
+  open = false;
+  assert.equal((await new OabcBotWorkService(async () => { throw new Error('closed'); }).readSnapshot(named)).last, undefined, 'nothing read yet');
+});
+
 test('the phone route: names for a paired device only, nothing signed out, the rest stays on the PC', async () => {
   const dir = await createSuiteTempDir('oabc-phone-');
   dirs.push(dir);

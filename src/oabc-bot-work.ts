@@ -72,6 +72,8 @@ export interface BotWorkSnapshot {
   pending: boolean;
   /** True when the caps above left something out. */
   truncated: boolean;
+  /** The last good answer, only while Orca cannot be reached. Kept in this process only. */
+  last?: Pick<BotWorkSnapshot, 'observedAt' | 'bots' | 'asks'>;
 }
 
 /** What a phone may know about bot work: names, states and counts. No titles, questions, numbers or keys. */
@@ -81,26 +83,35 @@ export interface PhoneSummary {
   state: BotWorkState;
   /** Things waiting for the owner, over every bot. */
   waiting: number;
-  bots: Array<{ name: string | null; status: BotWorkStatus; waiting: number }>;
+  bots: PhoneBot[];
   pending: boolean;
   truncated: boolean;
+  last?: { observedAt: string; waiting: number; bots: PhoneBot[] };
 }
+
+interface PhoneBot { name: string | null; status: BotWorkStatus; waiting: number }
 
 /** Built field by field, so nothing new in the snapshot can reach a phone by accident. */
 export function phoneSummary(snapshot: BotWorkSnapshot, showNames: boolean): PhoneSummary {
-  const bots = snapshot.bots.map((bot) => ({
+  const rows = (list: BotWorkBot[]): PhoneBot[] => list.map((bot) => ({
     name: showNames && bot.name !== `Bot (${bot.id})` ? bot.name : null,
     status: bot.status,
     waiting: bot.counts.needsYou,
   }));
+  const total = (list: PhoneBot[]): number => list.reduce((sum, bot) => sum + bot.waiting, 0);
+  const bots = rows(snapshot.bots);
+  const before = snapshot.last ? rows(snapshot.last.bots) : null;
   return {
     schemaVersion: snapshot.schemaVersion,
     observedAt: snapshot.observedAt,
     state: snapshot.state,
-    waiting: bots.reduce((sum, bot) => sum + bot.waiting, 0),
+    waiting: total(bots),
     bots,
     pending: snapshot.pending,
     truncated: snapshot.truncated,
+    ...(snapshot.last && before
+      ? { last: { observedAt: snapshot.last.observedAt, waiting: total(before), bots: before } }
+      : {}),
   };
 }
 
@@ -382,6 +393,7 @@ function statusOf(work: RawBotWork): BotWorkStatus {
 
 export class OabcBotWorkService {
   private readonly reads: PerBotReads<RawBotWork>;
+  private good: PerBotRead<RawBotWork> | null = null;
 
   constructor(private readonly runner: CliRunner, now: () => number = Date.now) {
     this.reads = new PerBotReads(runner, (bot) => readBot(runner, bot), (work) => !work.items, now, CACHE_MS);
@@ -389,6 +401,15 @@ export class OabcBotWorkService {
 
   async readSnapshot(options: BotWorkReadOptions = {}): Promise<BotWorkSnapshot> {
     const raw = await (options.now ? this.reads.soon(options.fresh) : this.reads.full(options.fresh === true));
+    const snapshot = this.build(raw, options);
+    if (!raw.pending && (snapshot.state === 'ready' || snapshot.state === 'partial')) this.good = raw;
+    if (snapshot.state !== 'unavailable' || raw.pending || !this.good) return snapshot;
+    // Orca is closed, so nothing here can be opened from the page.
+    const { observedAt, bots, asks } = this.build(this.good, options);
+    return { ...snapshot, last: { observedAt, bots, asks: asks.map((ask) => ({ ...ask, canOpen: false })) } };
+  }
+
+  private build(raw: PerBotRead<RawBotWork>, options: BotWorkReadOptions): BotWorkSnapshot {
     const state = readState(raw, raw.bots.filter((work) => !work.items));
     const nameOf = (bot: DiscoveredBot): { id: string; name: string } => {
       const id = opaqueDisplayId(bot.id, 'bot');

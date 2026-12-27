@@ -54,7 +54,7 @@ const makeFind = (x) => {
   ];
   // แผนก บอท โปรเจกต์ มาจากข้อมูลจริงที่อ่านไว้แล้ว ยังอ่านไม่เสร็จก็แค่ยังไม่ขึ้น
   function own() {
-    if (far()) return []; const bots = D.work?.bots?.length ? D.work.bots : D.snap?.bots || [];
+    if (far()) return []; const bots = x.work()?.bots?.length ? x.work().bots : D.snap?.bots || [];
     return [...x.depts().map((d) => [d.label, tr('แผนก'), 'team-' + encodeURIComponent(d.key), '@' + (d.bot || d.label), ` ${d.bot} ${tr.all('แผนก')}`]), ...bots.map((b) => [b.name, tr('บอท'), 'team-bot-' + encodeURIComponent(b.id), '@' + b.name, tr.all('บอท')]), ...(D.projects?.projects || []).map((p) => [p.name, tr('โปรเจกต์'), 'projects', 'folder', tr.all('โปรเจกต์')])];
   }
   // ตั้งค่าขั้นสูงอยู่ในหน้าแผนก ใช้แผนกที่เปิดอยู่ ถ้าไม่ได้เปิดใช้แผนกแรก และบอกชื่อไว้ในผลค้นหา
