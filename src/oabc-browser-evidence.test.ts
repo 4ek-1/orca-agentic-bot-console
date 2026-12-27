@@ -564,14 +564,26 @@ async function clickPoint(cdp: CdpClient, point: { x: number; y: number }): Prom
 }
 
 async function clickSelector(cdp: CdpClient, selector: string): Promise<void> {
-  const point = await evaluateInPage<{ x: number; y: number } | null>(cdp, `(() => {
-    const element = document.querySelector(${JSON.stringify(selector)});
-    if (!element) return null;
-    element.scrollIntoView({ block: 'center', inline: 'center' });
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  })()`);
+  // A redraw between measuring and pressing moves the control, and the real
+  // pointer then lands on its neighbour. Press only once two looks in a row
+  // find the control at the same place and on top; give up after 3 seconds.
+  let point: { x: number; y: number; hit: boolean } | null = null;
+  for (const end = Date.now() + 3_000; ;) {
+    const before = point;
+    point = await evaluateInPage<{ x: number; y: number; hit: boolean } | null>(cdp, `(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      if (!element) return null;
+      element.scrollIntoView({ block: 'center', inline: 'center' });
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+      const top = document.elementFromPoint(x, y);
+      return { x, y, hit: !!top && (element.contains(top) || top.contains(element)) };
+    })()`);
+    if (point && point.hit && before && before.x === point.x && before.y === point.y) break;
+    if (Date.now() > end) break;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
   assert.ok(point, `element ${selector} must be visible for a real pointer click`);
   await clickPoint(cdp, point);
 }
@@ -702,9 +714,11 @@ function profileAndSettingsWrites(requests: RecordedRequest[]): RecordedRequest[
 
 async function waitForProfileConflict(cdp: CdpClient): Promise<void> {
   await waitForExpression(cdp, "!!document.querySelector('#profileConflict')", 'the stale-write conflict notice');
+  // Ask the editor, not the text: the notice is Thai unless a test switched it,
+  // and its buttons move when the comparison is drawn.
   await waitForExpression(
     cdp,
-    "!document.querySelector('#profileConflict').textContent.includes('Checking the latest saved values')",
+    "window.OrcaProfileEditorState.view(window.OrcaApp.editor).notice?.statusId !== 'CHECKING' && !!document.querySelector('#profileConflict')",
     'the latest-values comparison in the conflict notice',
   );
 }
@@ -4357,6 +4371,9 @@ test('363 S2: outside pointer release flushes a held draw and the next click sen
   if (s2Skip(t)) return;
   const fx = await s2OpenSettings('s2-release');
   const cdp = fx.cdp;
+  // Phone use is on hold in the UI since 2.1.0; this flow needs the device list.
+  await evaluateInPage(cdp, 'window.OrcaSettingsPanel.phoneOnHold = false; window.OrcaApp.renderView(); true');
+  await waitForExpression(cdp, "!!document.querySelector('#view [data-refresh-devices]')", 'the device list');
   const held = createFetchInterceptor(cdp);
   try {
     await held.enable('*/api/devices*');

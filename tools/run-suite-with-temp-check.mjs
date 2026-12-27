@@ -38,6 +38,13 @@ const runId = randomBytes(8).toString('hex');
 const ownerToken = randomBytes(24).toString('hex');
 const tempRoot = realpathSync(os.tmpdir());
 const runRoot = path.join(tempRoot, `orca-suite-${runId}`);
+// Fixture bots live below this root, and Windows paths stop at 259 characters. A long TEMP
+// makes the write tests answer `kept-too-long` although nothing is wrong with the app.
+const LONGEST_TEMP = 64;
+if (process.platform === 'win32' && tempRoot.length > LONGEST_TEMP) {
+  console.error(`TEMP is ${tempRoot.length} characters long, tests need ${LONGEST_TEMP} or fewer. Set TEMP and TMP to %LOCALAPPDATA%\\Temp for this run.`);
+  process.exit(2);
+}
 const journal = path.join(runRoot, 'journal.txt');
 const botsGuardLog = path.join(runRoot, 'bots-guard.log');
 const ownerMarker = path.join(runRoot, '.orca-suite-owner');

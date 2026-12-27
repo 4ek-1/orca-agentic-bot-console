@@ -178,7 +178,7 @@ test.after(async () => {
 });
 
 test('marker write, read, list, clear and exact JSON shape', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-marker-');
+  const base = await createSuiteTempDir('obw-marker-');
   try {
     const dataDir = path.join(base, 'data');
     mkdirSync(dataDir, { recursive: true });
@@ -220,7 +220,7 @@ test('marker write, read, list, clear and exact JSON shape', async () => {
 });
 
 test('marker invalid ids, malformed and unreadable entries are identified by filename', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-marker-bad-');
+  const base = await createSuiteTempDir('obw-marker-bad-');
   try {
     const dataDir = path.join(base, 'data');
     const interrupted = path.join(dataDir, 'oabc-write', 'interrupted');
@@ -258,7 +258,7 @@ test('marker invalid ids, malformed and unreadable entries are identified by fil
 });
 
 test('marker hooks cover stop before rename, publish, and failed unlink retains the marker', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-marker-hooks-');
+  const base = await createSuiteTempDir('obw-marker-hooks-');
   try {
     const dataDir = path.join(base, 'data');
     mkdirSync(dataDir, { recursive: true });
@@ -312,7 +312,7 @@ function readdirSafe(directory: string): string[] {
 }
 
 test('oabc-write that is not a plain directory fails closed for marker operations', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-marker-linked-');
+  const base = await createSuiteTempDir('obw-marker-linked-');
   try {
     const dataDir = path.join(base, 'data');
     mkdirSync(dataDir, { recursive: true });
@@ -385,7 +385,7 @@ test('H relative path rules mirror component, device, control and length limits'
 });
 
 test('preflight refuses unsupported target, stage and kept paths before any write', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-preflight-');
+  const base = await createSuiteTempDir('obw-preflight-');
   try {
     const home = path.join(base, 'home');
     mkdirSync(home, { recursive: true });
@@ -658,7 +658,7 @@ test('decision table: create, undo create, explicit move-out and undo replace ro
 });
 
 test('readState proves stable file identity and refuses links or directories safely', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-state-');
+  const base = await createSuiteTempDir('obw-state-');
   try {
     const home = path.join(base, 'home');
     mkdirSync(path.join(home, 'memory'), { recursive: true });
@@ -687,7 +687,7 @@ test('readState proves stable file identity and refuses links or directories saf
 });
 
 test('applyOne executes real swap, create and move-out and classifies refusals with real disk proof', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-apply-');
+  const base = await createSuiteTempDir('obw-apply-');
   try {
     const home = path.join(base, 'home');
     mkdirSync(path.join(home, 'memory'), { recursive: true });
@@ -780,7 +780,7 @@ function assertVerbose(result: OabcClassifyResult): void {
 }
 
 test('verifyEnd checks final bytes, absence and observed layout', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-verify-');
+  const base = await createSuiteTempDir('obw-verify-');
   try {
     const home = path.join(base, 'home');
     mkdirSync(path.join(home, 'memory'), { recursive: true });
@@ -806,7 +806,7 @@ test('verifyEnd checks final bytes, absence and observed layout', async () => {
 });
 
 test('reverseCompleted reverses in reverse order, prepares stages, and stops on first failure', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-reverse-');
+  const base = await createSuiteTempDir('obw-reverse-');
   try {
     const home = path.join(base, 'home');
     mkdirSync(path.join(home, '.oabc-kept', CHECKPOINT_ID, 'f0'), { recursive: true });
@@ -969,7 +969,7 @@ async function makeCheckpoint(
 }
 
 test('fresh checkpoint and create-marker transaction write, retain old bytes and clear marker after proof', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-tx-');
+  const fixture = await makeBackupFixture('obw-tx-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'old soul');
@@ -1026,7 +1026,7 @@ test('fresh checkpoint and create-marker transaction write, retain old bytes and
 });
 
 test('create-marker transaction reverses earlier changes on later untouched and clears its own marker', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-tx-reverse-');
+  const fixture = await makeBackupFixture('obw-tx-reverse-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'old soul');
     writeFileSync(path.join(fixture.home, 'notes.md'), 'old notes');
@@ -1065,7 +1065,7 @@ test('create-marker transaction reverses earlier changes on later untouched and 
 });
 
 test('marker-removal failure after a proved write keeps the marker and reports conflict', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-tx-markerfail-');
+  const fixture = await makeBackupFixture('obw-tx-markerfail-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'old soul');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -1098,7 +1098,7 @@ test('marker-removal failure after a proved write keeps the marker and reports c
 });
 
 test('transaction preflight returns path-unsupported before writing a marker or target', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-tx-preflight-');
+  const fixture = await makeBackupFixture('obw-tx-preflight-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'old soul');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -1131,7 +1131,7 @@ test('transaction preflight returns path-unsupported before writing a marker or 
 });
 
 test('transaction helper preflight fails closed before writing a marker or target', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-tx-helper-');
+  const fixture = await makeBackupFixture('obw-tx-helper-');
   const previousHelper = process.env.ORCA_CONSOLE_OABC_SWAP_HELPER;
   const previousLocal = process.env.OABC_ENABLE_P3_LOCAL;
   try {
@@ -1174,7 +1174,7 @@ test('transaction helper preflight fails closed before writing a marker or targe
 });
 
 test('swap helper preflight rejects a dummy MZ file before marker or target writes', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-tx-mz-');
+  const fixture = await makeBackupFixture('obw-tx-mz-');
   const base = await createSuiteTempDir('oabc-helper-mz-');
   const previousHelper = process.env.ORCA_CONSOLE_OABC_SWAP_HELPER;
   try {
@@ -1807,7 +1807,7 @@ test('protected-install path collection walks every helper and manifest ancestor
 });
 
 test('mismatched swap helper hash fails closed before checkpoint marker or prepared transaction', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-pin-mismatch-');
+  const fixture = await makeBackupFixture('obw-pin-mismatch-');
   const helperBase = await createSuiteTempDir('oabc-helper-pin-tx-');
   const previousHelper = process.env.ORCA_CONSOLE_OABC_SWAP_HELPER;
   const previousPin = process.env[OABC_SWAP_HELPER_PIN_ENV];
@@ -1940,7 +1940,7 @@ test('local P3 auto-resolution skips an unpinned or mismatched release candidate
 });
 
 test('prepared transaction re-verifies full ancestor policy and refuses a redirected helper', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-prepared-reparse-');
+  const fixture = await makeBackupFixture('obw-prepared-reparse-');
   const helperBase = await createSuiteTempDir('oabc-helper-prepared-link-');
   const previousHelper = process.env.ORCA_CONSOLE_OABC_SWAP_HELPER;
   const previousPin = process.env[OABC_SWAP_HELPER_PIN_ENV];
@@ -2118,7 +2118,7 @@ test('swap-helper pin script refuses a concurrent publisher while the per-manife
 });
 
 test('keep clears readable and unreadable markers, leaves files and siblings, and retains notice on I/O error', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-keep-');
+  const base = await createSuiteTempDir('obw-keep-');
   try {
     const dataDir = path.join(base, 'data');
     const home = path.join(base, 'home');
@@ -2167,7 +2167,7 @@ test('keep clears readable and unreadable markers, leaves files and siblings, an
 });
 
 test('restore-first on an empty data folder creates oabc-write and leaves the rules store seedable', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-empty-dir-');
+  const fixture = await makeBackupFixture('obw-empty-dir-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     const { seedRulesStore } = await import('./oabc-rules-store');
@@ -2186,7 +2186,7 @@ test('restore-first on an empty data folder creates oabc-write and leaves the ru
 });
 
 test('missing or damaged rules store does not block keep', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-keep-rules-');
+  const base = await createSuiteTempDir('obw-keep-rules-');
   try {
     const dataDir = path.join(base, 'data');
     mkdirSync(dataDir, { recursive: true });
@@ -2203,7 +2203,7 @@ test('missing or damaged rules store does not block keep', async () => {
 });
 
 test('final proof detects forward stage or kept layout changes and reports all candidate names', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-final-layout-');
+  const fixture = await makeBackupFixture('obw-final-layout-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'old soul');
@@ -2250,7 +2250,7 @@ test('final proof detects forward stage or kept layout changes and reports all c
 });
 
 test('rollback proof checks same-byte identity after reversal and reports all candidate names', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-rollback-identity-');
+  const fixture = await makeBackupFixture('obw-rollback-identity-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'old soul');
     writeFileSync(path.join(fixture.home, 'notes.md'), 'old notes');
@@ -2304,7 +2304,7 @@ test('rollback proof checks same-byte identity after reversal and reports all ca
 });
 
 test('B2 job lock contention returns busy without touching the marker, bot or packs', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-b2-busy-');
+  const fixture = await makeBackupFixture('obw-b2-busy-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -2331,7 +2331,7 @@ test('B2 job lock contention returns busy without touching the marker, bot or pa
 });
 
 test('failed verifyChange stops without running reverse helpers and keeps the marker', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-verify-stop-');
+  const fixture = await makeBackupFixture('obw-verify-stop-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'old soul');
     writeFileSync(path.join(fixture.home, 'notes.md'), 'old notes');
@@ -2373,7 +2373,7 @@ test('failed verifyChange stops without running reverse helpers and keeps the ma
 });
 
 test('applyOne rejects same-byte identity substitution at the destination precondition', async () => {
-  const base = await createSuiteTempDir('oabc-bot-write-identity-');
+  const base = await createSuiteTempDir('obw-identity-');
   try {
     const home = path.join(base, 'home');
     mkdirSync(path.join(home, 'stage'), { recursive: true });

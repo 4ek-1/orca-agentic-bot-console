@@ -681,7 +681,7 @@ async function waitForProfileConflict(cdp: CdpClient): Promise<void> {
   await waitForExpression(cdp, "!!document.querySelector('#profileConflict')", 'the stale-write conflict notice');
   await waitForExpression(
     cdp,
-    "!document.querySelector('#profileConflict').textContent.includes('Checking the latest saved values')",
+    "window.OrcaProfileEditorState.view(window.OrcaApp.editor).notice?.statusId !== 'CHECKING' && !!document.querySelector('#profileConflict')",
     'the latest-values comparison in the conflict notice',
   );
 }

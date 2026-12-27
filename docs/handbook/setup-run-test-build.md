@@ -285,6 +285,10 @@ dry-run records are builder-level evidence written under `builder-audit/` after 
 the CLI's own dry-run writes no audit JSONL. Launcher pytest failures on the Orca-System side are
 tracked separately and are not part of these Node tests.
 
+บน Windows `npm test` ต้องใช้โฟลเดอร์ TEMP ที่ที่อยู่ยาวไม่เกิน 64 ตัวอักษร ถ้ายาวกว่านั้นจะหยุดพร้อมบอกวิธีแก้
+(ตั้ง `TEMP` และ `TMP` เป็น `%LOCALAPPDATA%\Temp`) เพราะบอทจำลองอยู่ใต้ TEMP และที่อยู่ไฟล์ของ Windows ยาวได้ไม่เกิน 259;
+เดิมเทสต์กลุ่มเขียนไฟล์ตอบ `409 path-unsupported/kept-too-long` ทั้งที่แอปไม่ได้ผิด. ชื่อโฟลเดอร์ของเทสต์กลุ่มนี้จึงย่อเป็น `owr-`, `obw-`, `obr-`.
+
 Suite temporary directories are created through `src/test-temp-dirs.ts` (test code) or
 `tools/suite-temp-dirs.mjs` (JavaScript suite scripts). Every directory is created inside one
 per-run root, `%TEMP%\orca-suite-<runId>\`; the helper creates that root lazily on first use and a

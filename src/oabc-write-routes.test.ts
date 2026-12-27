@@ -442,7 +442,7 @@ test('write route table registers all seven loopbackOnly auth routes and flags d
 });
 
 test('HTTP Gates 0-3: Host, Origin, auth, proxy refusal, wrong Content-Type and over-cap body', async () => {
-  const fixture = await createFixture('oabc-write-routes-gates-', true);
+  const fixture = await createFixture('owr-gates-', true);
   const server = await startHttp(fixture);
   try {
     const badHost = await rawRequest(server.port, '/api/oabc/write/interrupted', {
@@ -492,7 +492,7 @@ test('HTTP Gates 0-3: Host, Origin, auth, proxy refusal, wrong Content-Type and 
 });
 
 test('features default OFF reject every route without touching data', async () => {
-  const fixture = await createFixture('oabc-write-routes-off-');
+  const fixture = await createFixture('owr-off-');
   writeFileSync(botFile(fixture), 'unchanged');
   const server = await startHttp(fixture);
   setOabcFeatureFlags({});
@@ -521,7 +521,7 @@ test('features default OFF reject every route without touching data', async () =
 });
 
 test('PC-only handlers reject non-loopback direct calls without touching data', async () => {
-  const fixture = await createFixture('oabc-write-routes-pc-');
+  const fixture = await createFixture('owr-pc-');
   try {
     writeFileSync(botFile(fixture), 'pc-only');
     const cases: Array<[typeof handleOabcWritePreview, unknown]> = [
@@ -546,7 +546,7 @@ test('PC-only handlers reject non-loopback direct calls without touching data', 
 });
 
 test('Gate 3 owner password is required for confirm, recover, keep and approval even with PC password bypass', async () => {
-  const fixture = await createFixture('oabc-write-routes-gate3-');
+  const fixture = await createFixture('owr-gate3-');
   const server = await startHttp(fixture);
   setOabcFeatureFlags({ backupRestore: true, rulesApply: true, backupRun: true });
   try {
@@ -586,7 +586,7 @@ test('Gate 3 owner password is required for confirm, recover, keep and approval 
 });
 
 test('HTTP response is sent only after the B2 job lock and settings guard are released', async () => {
-  const fixture = await createFixture('oabc-write-routes-release-');
+  const fixture = await createFixture('owr-release-');
   try {
     await addPack(fixture, 'pack-release1', { 'notes.md': 'released copy' });
     writeFileSync(botFile(fixture), 'before release');
@@ -620,7 +620,7 @@ test('HTTP response is sent only after the B2 job lock and settings guard are re
 });
 
 test('stale credential recheck under the settings guard rejects the write and keeps the marker', async () => {
-  const fixture = await createFixture('oabc-write-routes-stale-');
+  const fixture = await createFixture('owr-stale-');
   try {
     const written = await writeOabcMarker(fixture.dataDir, BOT_ID, {
       backupId: 'checkpoint-stale1', manifestSha256: 'a'.repeat(64),
@@ -641,7 +641,7 @@ test('stale credential recheck under the settings guard rejects the write and ke
 });
 
 test('busy returns the exact locked shape for every route and touches nothing', async () => {
-  const fixture = await createFixture('oabc-write-routes-busy-');
+  const fixture = await createFixture('owr-busy-');
   writeFileSync(botFile(fixture), 'busy-base');
   const server = await startHttp(fixture);
   setOabcFeatureFlags({ backupRestore: true, rulesApply: true, backupRun: true });
@@ -701,7 +701,7 @@ test('busy returns the exact locked shape for every route and touches nothing', 
 });
 
 test('protected roots fail closed when unconfigured and keep configured shared roots', async () => {
-  const fixture = await createFixture('oabc-write-routes-roots-');
+  const fixture = await createFixture('owr-roots-');
   try {
     await addPack(fixture, 'pack-roots1', { 'notes.md': 'root checked copy' });
     const unconfigured = makeRuntime(fixture, { protectedRoots: null });
@@ -756,7 +756,7 @@ test('protected roots fail closed when unconfigured and keep configured shared r
 });
 
 test('B1b lock contention returns the exact busy shape for ordinary and recovery confirm', async () => {
-  const fixture = await createFixture('oabc-write-routes-b1b-');
+  const fixture = await createFixture('owr-b1b-');
   try {
     await addPack(fixture, 'pack-b1b-1', { 'notes.md': 'backup copy' });
     writeFileSync(botFile(fixture), 'current copy');
@@ -816,7 +816,7 @@ test('B1b lock contention returns the exact busy shape for ordinary and recovery
 });
 
 test('write preview then confirm restores a file, rejects stale preview, and leaves verified checkpoint', async () => {
-  const fixture = await createFixture('oabc-write-routes-happy-');
+  const fixture = await createFixture('owr-happy-');
   try {
     await addPack(fixture, 'pack-restore-1', { 'notes.md': 'from pack' });
     writeFileSync(botFile(fixture), 'old current');
@@ -864,7 +864,7 @@ test('write preview then confirm restores a file, rejects stale preview, and lea
 });
 
 test('missing swap helper fails confirm preflight without creating a checkpoint or marker', async () => {
-  const fixture = await createFixture('oabc-write-routes-helper-');
+  const fixture = await createFixture('owr-helper-');
   const previousHelper = process.env.ORCA_CONSOLE_OABC_SWAP_HELPER;
   const previousPin = process.env[OABC_SWAP_HELPER_PIN_ENV];
   const previousLocal = process.env.OABC_ENABLE_P3_LOCAL;
@@ -924,7 +924,7 @@ test('missing swap helper fails confirm preflight without creating a checkpoint 
 test('confirm-write invokes the helper protocol probe exactly once and succeeds', async (t) => {
   if (process.platform !== 'win32') return t.skip('swap helper fixture requires Windows rustc');
   if (!hasRouteRustc()) return t.skip('rustc not available');
-  const helperBase = await createSuiteTempDir('oabc-route-probe-helper-');
+  const helperBase = await createSuiteTempDir('owr-probe-');
   const previousHelper = process.env.ORCA_CONSOLE_OABC_SWAP_HELPER;
   const previousPin = process.env[OABC_SWAP_HELPER_PIN_ENV];
   const previousLog = process.env.OABC_TEST_HELPER_LOG;
@@ -935,7 +935,7 @@ test('confirm-write invokes the helper protocol probe exactly once and succeeds'
     process.env.ORCA_CONSOLE_OABC_SWAP_HELPER = helper;
     process.env[OABC_SWAP_HELPER_PIN_ENV] = sha256Hex(readFileSync(helper));
     process.env.OABC_TEST_HELPER_LOG = logPath;
-    fixture = await createFixture('oabc-write-routes-probe-once-');
+    fixture = await createFixture('owr-probe-once-');
     await addPack(fixture, 'pack-probe-once1', { 'notes.md': 'from pack' });
     writeFileSync(botFile(fixture), 'old current');
     const runtime = makeRuntime(fixture, { runner: runOabcSwapHelper });
@@ -966,7 +966,7 @@ test('confirm-write invokes the helper protocol probe exactly once and succeeds'
 });
 
 test('route task exceptions return sanitized INTERNAL_ERROR instead of LOCK_FAILED', async () => {
-  const fixture = await createFixture('oabc-write-routes-taskerr-');
+  const fixture = await createFixture('owr-taskerr-');
   try {
     const runtime = makeRuntime(fixture);
     for (const lock of [false, true]) {
@@ -1041,7 +1041,7 @@ test('server ownership status distinguishes live contention from malformed lock 
 });
 
 test('scoped restore binds the scope and confirm rebuilds the same selected plan', async () => {
-  const fixture = await createFixture('oabc-write-routes-scope-');
+  const fixture = await createFixture('owr-scope-');
   try {
     await addPack(fixture, 'pack-scope1', { 'a.md': 'new a', 'b.md': 'new b' });
     writeFileSync(botFile(fixture, 'a.md'), 'old a');
@@ -1067,7 +1067,7 @@ test('scoped restore binds the scope and confirm rebuilds the same selected plan
 });
 
 test('ordinary confirm rejects a fresh checkpoint whose pre-image differs from the confirmed destination', async () => {
-  const fixture = await createFixture('oabc-write-routes-preimage-');
+  const fixture = await createFixture('owr-preimage-');
   try {
     await addPack(fixture, 'pack-premage1', { 'notes.md': 'from pack' });
     writeFileSync(botFile(fixture), 'confirmed pre-image');
@@ -1100,7 +1100,7 @@ test('ordinary confirm rejects a fresh checkpoint whose pre-image differs from t
 });
 
 test('ordinary restore uses the verified planner and requires a confirmed replacement bot preview', async () => {
-  const fixture = await createFixture('oabc-write-routes-cross-');
+  const fixture = await createFixture('owr-cross-');
   try {
     await addPack(fixture, 'pack-cross1', { 'notes.md': 'cross bot copy' }, 'pre-change', 'bot_removed1', 'RemovedBot');
     writeFileSync(botFile(fixture), 'local original');
@@ -1139,7 +1139,7 @@ test('ordinary restore uses the verified planner and requires a confirmed replac
 });
 
 test('recover-other preview exposes and executes the confirmed replacement binding and mapping', async () => {
-  const fixture = await createFixture('oabc-write-routes-recover-cross-');
+  const fixture = await createFixture('owr-recover-cross-');
   try {
     writeFileSync(botFile(fixture, 'SOUL.md'), 'v1');
     await addPack(fixture, 'pack-other-cross1', { 'notes.md': 'cross alternate' },
@@ -1190,7 +1190,7 @@ test('recover-other preview exposes and executes the confirmed replacement bindi
 });
 
 test('recover preview and confirm restore named and alternate copies, then keep clears the marker', async () => {
-  const fixture = await createFixture('oabc-write-routes-recover-');
+  const fixture = await createFixture('owr-recover-');
   try {
     writeFileSync(botFile(fixture), 'v1');
     const locked = await withOabcJobLock(fixture.dataDir, async (lease) => {
@@ -1268,7 +1268,7 @@ test('recover preview and confirm restore named and alternate copies, then keep 
 });
 
 test('folder-required and interrupted marker block return the contract outcome without writes', async () => {
-  const fixture = await createFixture('oabc-write-routes-folder-');
+  const fixture = await createFixture('owr-folder-');
   try {
     writeFileSync(botFile(fixture), 'folder-check');
     const settingsPath = path.join(fixture.dataDir, 'settings.json');
@@ -1310,7 +1310,7 @@ test('folder-required and interrupted marker block return the contract outcome w
 });
 
 test('interrupted listing resolves kept versions under fresh restore checkpoint IDs even for unreadable markers', async () => {
-  const fixture = await createFixture('oabc-write-routes-kept-');
+  const fixture = await createFixture('owr-kept-');
   try {
     writeFileSync(botFile(fixture, 'notes.md'), 'original');
     writeFileSync(botFile(fixture, 'other.md'), 'fresh original');
@@ -1356,7 +1356,7 @@ test('interrupted listing resolves kept versions under fresh restore checkpoint 
 });
 
 test('interrupted listing reports kept versions as unknown when the pack belongs to another bot', async () => {
-  const fixture = await createFixture('oabc-write-routes-kept-owner-');
+  const fixture = await createFixture('owr-kept-owner-');
   try {
     writeFileSync(botFile(fixture, 'notes.md'), 'original');
     writeFileSync(botFile(fixture, 'other.md'), 'foreign original');
@@ -1400,7 +1400,7 @@ test('interrupted listing reports kept versions as unknown when the pack belongs
 });
 
 test('flag wiring maps rules, restore and secret-approval routes to their exact flags', async () => {
-  const fixture = await createFixture('oabc-write-routes-flags-');
+  const fixture = await createFixture('owr-flags-');
   try {
     writeFileSync(botFile(fixture), 'notes');
     const rulesOnly = makeRuntime(fixture, { flags: createFeatureFlags({ rulesApply: true }) });
@@ -1436,7 +1436,7 @@ test('flag wiring maps rules, restore and secret-approval routes to their exact 
 });
 
 test('rules preview then confirm renders into SOUL.md through the shared plan and transaction', async () => {
-  const fixture = await createFixture('oabc-write-routes-rules-');
+  const fixture = await createFixture('owr-rules-');
   try {
     await seedRulesStore({ dataDir: fixture.dataDir });
     const draft = [
@@ -1473,7 +1473,7 @@ test('rules preview then confirm renders into SOUL.md through the shared plan an
 });
 
 test('rules preview and confirm require an explicit templateId instead of defaulting to main-coordinator', async () => {
-  const fixture = await createFixture('oabc-write-routes-rules-template-');
+  const fixture = await createFixture('owr-rules-template-');
   try {
     await seedRulesStore({ dataDir: fixture.dataDir });
     const draft = [
@@ -1523,7 +1523,7 @@ test('rules preview and confirm require an explicit templateId instead of defaul
 });
 
 test('write preview returns accurate bounded line diffs, absence as additions and binary without crashing', async () => {
-  const fixture = await createFixture('oabc-write-routes-linediff-');
+  const fixture = await createFixture('owr-linediff-');
   try {
     const before = 'alpha\nbeta\ngamma\ndelta\n';
     const after = 'alpha\nbeta changed\ngamma\ndelta\nepsilon\n';
@@ -1592,7 +1592,7 @@ test('write preview returns accurate bounded line diffs, absence as additions an
 });
 
 test('write and recovery previews hide single-line and multiline secrets even when approved', async () => {
-  const fixture = await createFixture('oabc-write-routes-secretdiff-');
+  const fixture = await createFixture('owr-secretdiff-');
   try {
     const before = [
       'safe before', 'token:', '  beforeSecretValue12345',
@@ -1674,7 +1674,7 @@ test('write and recovery previews hide single-line and multiline secrets even wh
 });
 
 test('write and recovery previews return the manifest omissions truncation flag accurately', async () => {
-  const fixture = await createFixture('oabc-write-routes-truncflag-');
+  const fixture = await createFixture('owr-truncflag-');
   try {
     writeFileSync(botFile(fixture, 'safe.md'), 'safe pack copy\n');
     const lines = Array.from({ length: 9000 }, (_, index) => `password: secretValue${String(index).padStart(6, '0')}`).join('\n');
@@ -1720,7 +1720,7 @@ test('write and recovery previews return the manifest omissions truncation flag 
 });
 
 test('secret-approval route wiring approves and revokes without returning matched secret text', async () => {
-  const fixture = await createFixture('oabc-write-routes-approval-', true);
+  const fixture = await createFixture('owr-approval-', true);
   const server = await startHttp(fixture);
   setOabcFeatureFlags({ backupRun: true });
   const secretValue = 'syntheticRouteSecret12345';
@@ -1748,7 +1748,7 @@ test('secret-approval route wiring approves and revokes without returning matche
 });
 
 test('preview masks secret-bearing metadata and round-trips safe confirm selections', async () => {
-  const fixture = await createFixture('oabc-write-routes-labelmask-');
+  const fixture = await createFixture('owr-labelmask-');
   try {
     writeFileSync(botFile(fixture, 'notes.md'), 'pack content\n');
     const packed = await createBotTouchedPack({
@@ -1859,7 +1859,7 @@ test('preview masks secret-bearing metadata and round-trips safe confirm selecti
 });
 
 test('preview rejects secret-bearing home and replacement bot names before display', async () => {
-  const fixture = await createFixture('oabc-write-routes-namemask-');
+  const fixture = await createFixture('owr-namemask-');
   const originalRunner = fixture.cliRunner;
   try {
     const secretHome = 'sk-SecretHomeName1234567890';
@@ -1902,7 +1902,7 @@ test('preview rejects secret-bearing home and replacement bot names before displ
 });
 
 test('alternate recovery round-trips a safe selection beside an unrelated secret missingOptional entry', async () => {
-  const fixture = await createFixture('oabc-write-routes-altmapping-');
+  const fixture = await createFixture('owr-altmapping-');
   try {
     const safeFile = '[masked].md';
     const otherFile = 'other.md';
@@ -1955,7 +1955,7 @@ test('alternate recovery round-trips a safe selection beside an unrelated secret
 });
 
 test('named recovery previews and confirms a checkpoint containing only absent markers', async () => {
-  const fixture = await createFixture('oabc-write-routes-markeronly-');
+  const fixture = await createFixture('owr-markeronly-');
   try {
     const safeMarker = 'removed.md';
     const secretMarker = 'sk-MarkerOnlySecretValue1234567890.md';
@@ -2005,7 +2005,7 @@ test('named recovery previews and confirms a checkpoint containing only absent m
 });
 
 test('rules preview uses an opaque home token and masks absolute paths in binding and diff lines', async () => {
-  const fixture = await createFixture('oabc-write-routes-rulepaths-');
+  const fixture = await createFixture('owr-rulepaths-');
   try {
     await seedRulesStore({ dataDir: fixture.dataDir });
     const configuredDouble = `${fixture.backupDir}\\double space suffix\\notes.txt`;
@@ -2054,7 +2054,7 @@ test('rules preview uses an opaque home token and masks absolute paths in bindin
 });
 
 test('previews replace physicalHome with an opaque token while confirm still verifies exact home identity', async () => {
-  const fixture = await createFixture('oabc-write-routes-hometoken-');
+  const fixture = await createFixture('owr-hometoken-');
   try {
     await addPack(fixture, 'pack-token1', { 'notes.md': 'token pack copy\n' });
     writeFileSync(botFile(fixture, 'notes.md'), 'token local copy\n');
@@ -2087,7 +2087,7 @@ test('previews replace physicalHome with an opaque token while confirm still ver
 });
 
 test('cross-side multiline secret values stay hidden in 200 previews and 409 stale replies', async () => {
-  const fixture = await createFixture('oabc-write-routes-crossside-');
+  const fixture = await createFixture('owr-crossside-');
   try {
     const secretValue = 'CrossSideSecretValue12345';
     const before = ['header', 'token:', `  ${secretValue}`, 'footer'].join('\n') + '\n';
@@ -2158,7 +2158,7 @@ test('cross-side multiline secret values stay hidden in 200 previews and 409 sta
 });
 
 test('punctuation on a multiline secret value line is hidden without that punctuation in 200 and 409 replies', async () => {
-  const fixture = await createFixture('oabc-write-routes-punctsecret-');
+  const fixture = await createFixture('owr-punctsecret-');
   try {
     const secretValue = 'PunctSecretValue12345';
     const before = ['header', 'password:', `  ${secretValue}.`, 'footer'].join('\n') + '\n';
@@ -2206,7 +2206,7 @@ test('punctuation on a multiline secret value line is hidden without that punctu
 });
 
 test('preview diff refuses a reread pre-image whose digest differs from the bound destination', async () => {
-  const fixture = await createFixture('oabc-write-routes-preimagecheck-');
+  const fixture = await createFixture('owr-preimagecheck-');
   const backupModule = require('./oabc-backup') as { readStableTextFile: typeof import('./oabc-backup').readStableTextFile };
   const originalRead = backupModule.readStableTextFile;
   try {
@@ -2271,7 +2271,7 @@ test('preview diff refuses a reread pre-image whose digest differs from the boun
 });
 
 test('H-1: sensitive OABC preview and interrupted listing require a short-lived session+operation owner grant', async () => {
-  const fixture = await createFixture('oabc-write-routes-h1-');
+  const fixture = await createFixture('owr-h1-');
   try {
     await addPack(fixture, 'pack-h1-1', { 'notes.md': 'from pack' });
     writeFileSync(botFile(fixture), 'old');
@@ -2436,7 +2436,7 @@ test('M-4 Low 3: broker quota.write enforces exact 64 lowercase hex expectedRela
 });
 
 test('H-1: overlapping verification consumes a single-use grant exactly once', async () => {
-  const fixture = await createFixture('oabc-write-routes-h1-race-');
+  const fixture = await createFixture('owr-h1-race-');
   try {
     const runtime = makeRuntime(fixture);
     const nowMs = 1_700_000_000_000;

@@ -210,7 +210,7 @@ async function readFreshManifestSha(
 }
 
 test('named recovery restores, explicitly removes an originally absent path and keeps original indices', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-named-');
+  const fixture = await makeBackupFixture('obw-recover-named-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
@@ -279,7 +279,7 @@ test('named recovery restores, explicitly removes an originally absent path and 
 });
 
 test('restore-other uses fresh checkpoint index for a path the original checkpoint does not list', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-extra-');
+  const fixture = await makeBackupFixture('obw-recover-extra-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
@@ -329,7 +329,7 @@ test('restore-other uses fresh checkpoint index for a path the original checkpoi
 });
 
 test('unreadable original checkpoint lets restore-other use the fresh checkpoint for every path', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-unreadable-');
+  const fixture = await makeBackupFixture('obw-recover-unreadable-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'from-other');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -375,7 +375,7 @@ test('unreadable original checkpoint lets restore-other use the fresh checkpoint
 });
 
 test('failed recovery reverses earlier changes, keeps the original marker, and a second recovery keeps it', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-second-');
+  const fixture = await makeBackupFixture('obw-recover-second-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
@@ -448,7 +448,7 @@ test('failed recovery reverses earlier changes, keeps the original marker, and a
 });
 
 test('unreadable marker allows restore-other only and refuses named recovery without writes', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-badmarker-');
+  const fixture = await makeBackupFixture('obw-recover-badmarker-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'from-other');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -502,7 +502,7 @@ test('unreadable marker allows restore-other only and refuses named recovery wit
 });
 
 test('stop after a stage flush leaves the marker and target unchanged, and a second recovery succeeds', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-stage-stop-');
+  const fixture = await makeBackupFixture('obw-recover-stage-stop-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -557,7 +557,7 @@ test('stop after a stage flush leaves the marker and target unchanged, and a sec
 });
 
 test('checkpoint preparation rejects excluded touched paths before opening them', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-excluded-');
+  const fixture = await makeBackupFixture('obw-excluded-');
   try {
     mkdirSync(path.join(fixture.home, 'data'), { recursive: true });
     const excluded = path.join(fixture.home, 'data', 'sessions.json');
@@ -604,7 +604,7 @@ test('checkpoint preparation rejects excluded touched paths before opening them'
 });
 
 test('recovery rejects an original checkpoint that belongs to another bot', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-bot-');
+  const fixture = await makeBackupFixture('obw-recover-bot-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -646,7 +646,7 @@ test('recovery rejects an original checkpoint that belongs to another bot', asyn
 });
 
 test('missing swap helper preflight stops recovery before a fresh checkpoint or marker change', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-helper-');
+  const fixture = await makeBackupFixture('obw-recover-helper-');
   const previousHelper = process.env.ORCA_CONSOLE_OABC_SWAP_HELPER;
   const previousPin = process.env[OABC_SWAP_HELPER_PIN_ENV];
   const previousLocal = process.env.OABC_ENABLE_P3_LOCAL;
@@ -718,8 +718,8 @@ test('missing swap helper preflight stops recovery before a fresh checkpoint or 
 test('named recovery invokes the helper protocol probe exactly once and restores', async (t) => {
   if (process.platform !== 'win32') return t.skip('swap helper fixture requires Windows rustc');
   if (!hasRecoveryRustc()) return t.skip('rustc not available');
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-probe-once-');
-  const helperBase = await createSuiteTempDir('oabc-recovery-probe-helper-');
+  const fixture = await makeBackupFixture('obw-recover-probe-once-');
+  const helperBase = await createSuiteTempDir('obr-probe-');
   const previousHelper = process.env.ORCA_CONSOLE_OABC_SWAP_HELPER;
   const previousPin = process.env[OABC_SWAP_HELPER_PIN_ENV];
   const previousLog = process.env.OABC_TEST_HELPER_LOG;
@@ -767,7 +767,7 @@ test('named recovery invokes the helper protocol probe exactly once and restores
 });
 
 test('restore-other requires a confirmed target mapping and applies the verified restore plan', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-plan-');
+  const fixture = await makeBackupFixture('obw-recover-plan-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -822,7 +822,7 @@ test('restore-other requires a confirmed target mapping and applies the verified
 });
 
 test('restore-other maps a cross-bot pack only with a confirmed replacement binding', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-cross-');
+  const fixture = await makeBackupFixture('obw-recover-cross-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'from other bot');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -901,7 +901,7 @@ test('restore-other maps a cross-bot pack only with a confirmed replacement bind
 });
 
 test('restore-other executes a confirmed non-identity source-to-destination mapping', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-map-');
+  const fixture = await makeBackupFixture('obw-recover-map-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'destination-old');
@@ -943,7 +943,7 @@ test('restore-other executes a confirmed non-identity source-to-destination mapp
 });
 
 test('named removal-only recovery uses planner absence proof and the original index', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recover-remove-');
+  const fixture = await makeBackupFixture('obw-recover-remove-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
@@ -1000,7 +1000,7 @@ test('named removal-only recovery uses planner absence proof and the original in
 });
 
 test('B1b snapshot lock contention returns busy without touching the marker, bot or packs', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-b1b-busy-');
+  const fixture = await makeBackupFixture('obw-b1b-busy-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -1049,7 +1049,7 @@ test('B1b snapshot lock contention returns busy without touching the marker, bot
 });
 
 test('lease loss during recovery stops without running reverse helpers and keeps the marker', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-lease-stop-');
+  const fixture = await makeBackupFixture('obw-lease-stop-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     writeFileSync(path.join(fixture.home, 'notes.md'), 'n1');
@@ -1099,7 +1099,7 @@ test('lease loss during recovery stops without running reverse helpers and keeps
 });
 
 test('transaction and recovery preconditions carry confirmed destination identity across substitution', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recovery-identity-');
+  const fixture = await makeBackupFixture('obr-identity-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'same bytes');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -1160,7 +1160,7 @@ test('transaction and recovery preconditions carry confirmed destination identit
 });
 
 test('substitution between confirmation and the fresh read conflicts before a fresh pack', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recovery-confirm-fresh-');
+  const fixture = await makeBackupFixture('obr-confirm-fresh-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'same bytes');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -1203,7 +1203,7 @@ test('substitution between confirmation and the fresh read conflicts before a fr
 });
 
 test('failed proof recheck before publishing the fresh pack leaves no fresh pack or bot change', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recovery-precheck-');
+  const fixture = await makeBackupFixture('obr-precheck-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -1261,7 +1261,7 @@ test('failed proof recheck before publishing the fresh pack leaves no fresh pack
 });
 
 test('first verification failure after fresh pack publish leaves bot files, marker and helper untouched', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recovery-postcheck-');
+  const fixture = await makeBackupFixture('obr-postcheck-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -1320,7 +1320,7 @@ test('first verification failure after fresh pack publish leaves bot files, mark
 });
 
 test('removal freshly rechecks the original checkpoint absence proof before removing', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recovery-remove-proof-');
+  const fixture = await makeBackupFixture('obr-remove-proof-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
@@ -1377,7 +1377,7 @@ test('removal freshly rechecks the original checkpoint absence proof before remo
 });
 
 test('fresh pack holding changed bytes conflicts before the transaction despite restored target', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recovery-fresh-manifest-');
+  const fixture = await makeBackupFixture('obr-fresh-manifest-');
   try {
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
     await withLocked(fixture.dataDir, async (lease) => {
@@ -1450,7 +1450,7 @@ test('fresh pack holding changed bytes conflicts before the transaction despite 
 });
 
 test('removal rechecks the fresh checkpoint manifest alongside the original absence proof', async () => {
-  const fixture = await makeBackupFixture('oabc-bot-write-recovery-remove-fresh-');
+  const fixture = await makeBackupFixture('obr-remove-fresh-');
   try {
     mkdirSync(path.join(fixture.home, 'memory'), { recursive: true });
     writeFileSync(path.join(fixture.home, 'SOUL.md'), 'v1');
