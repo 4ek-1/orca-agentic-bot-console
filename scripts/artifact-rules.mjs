@@ -129,6 +129,7 @@ export const PUBLIC_FILES = [
   'next/art.js',
   'next/door.js',
   'next/edit.js',
+  'next/find.js',
   'next/kit.js',
   'next/lang.js',
   'next/logo.js',

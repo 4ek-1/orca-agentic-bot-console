@@ -1,5 +1,5 @@
 // OABC หน้าใหม่ รอบ 3: ทุกเมนูใช้ข้อมูลจริง เปิดจากมือถือที่จับคู่ได้แบบดูอย่างเดียว
-// ไฟล์นี้คือโครงหน้า ข้อมูล และหน้าหลัก ส่วน edit.js ต่อกับตัวแก้โปรไฟล์ team.js projects.js settings.js คือหน้าของเมนูนั้น และ door.js คือหน้าเข้าสู่ระบบ
+// ไฟล์นี้คือโครงหน้า ข้อมูล และหน้าหลัก ส่วน edit.js ต่อกับตัวแก้โปรไฟล์ team.js projects.js settings.js คือหน้าของเมนูนั้น door.js คือหน้าเข้าสู่ระบบ และ find.js คือค้นหา
 // ข้อมูลมาจาก API บนเครื่องนี้เท่านั้น ข้อความทุกชิ้นที่มาจากบอทต้องผ่าน esc() หรือวาดเป็นพิกเซล ห้ามใส่เป็น HTML ตรง ๆ
 {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -140,7 +140,7 @@ const waitN = () => (far() ? D.phone?.waiting || 0 : asks().length);
 const navHtml = (r) => { const n = waitN(); return NAV.map(([h, t, ic]) => { const on = r === h; return `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${I(ic, on ? 'ink' : 'white', 2)}<span>${t}</span>${h === 'home' && n ? `<span class="n" aria-label="${tr('รอ {0} เรื่อง', n)}">${n}</span>` : ''}</a>`; }).join(''); };
 // วาดเมนูล่างใหม่เฉพาะเมื่อเปลี่ยนจริง ไม่งั้นการแตะที่คาบเกี่ยวกับการวาดจะหาย
 let tabKey = ''; const fillTabs = (r) => { const k = [r, NAV.length, waitN(), pal.pcb, document.fonts.status].join(); if (k !== tabKey) { tabKey = k; fill($('#tabs'), navHtml(r)); } };
-const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหลัก')}">${MARK(1.25)}</a>`;
+const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหลัก')}">${MARK(1.25)}</a><span class="g"></span><button type="button" class="btn sq" data-a="find" aria-label="${tr('ค้นหา')}">${I('find', 'ink')}</button>`;
 const stamp = () => { const s = { work: (far() ? D.phone : D.work)?.observedAt, quota: D.quota?.fetchedAt }; $$('[data-at]').forEach((e) => { const t = clock(s[e.dataset.at]); e.textContent = t ? tr('อ่านเมื่อ {0}', t) : ''; }); };
 let lastW = 0;
 function draw(top) {
@@ -148,13 +148,13 @@ function draw(top) {
   if (swipe && !top) { late = true; return; } late = false;
   const [r, id] = where(), ae = document.activeElement, inMain = ae?.closest?.('main'), a = inMain && ae.dataset.a, fid = inMain && ae.id, caret = inMain && ['text', 'search'].includes(ae.type) ? ae.selectionStart : null, typed = gate() ? $$('#main input[id]').map((e) => [e.id, e.value, e.type]) : [], opened = top ? [] : $$('#main details[open]').map((d) => d.dataset.d), dark = UI.theme === 'dark' || (UI.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches), key = dark ? 'dark' : 'light', bare = gate();
   pal = PAL[key]; document.documentElement.dataset.app = key; document.documentElement.dataset.fx = UI.fx ? 'on' : 'off'; lastW = document.documentElement.clientWidth; resetSwipe(); dropPanes();
-  fill($('#rail'), bare ? '' : `<a class="br" href="#home">${MARK(2.5)}<span>Orca Agentic<br>Bot Console</span></a><nav class="nav" aria-label="${tr('เมนูหลัก')}">${navHtml(r)}</nav><div class="foot"><a class="tag" href="/index.html">${tr('หน้าเดิม')}</a></div>`);
+  fill($('#rail'), bare ? '' : `<a class="br" href="#home">${MARK(2.5)}<span>Orca Agentic<br>Bot Console</span></a><nav class="nav" aria-label="${tr('เมนูหลัก')}">${navHtml(r)}</nav><button type="button" class="btn d find" data-a="find" title="Ctrl+K">${I('find', 'ink')}${tr('ค้นหา')}</button><div class="foot"><a class="tag" href="/index.html">${tr('หน้าเดิม')}</a></div>`);
   fillTabs(r); $('#tabs').hidden = bare; $('#rail').hidden = bare; document.body.style.paddingLeft = bare ? '0' : ''; fill($('#top'), bare ? '' : topHtml()); fill($('#main'), page(r, id)); stamp(); typed.forEach(([k, v, t]) => { const e = document.getElementById(k); if (e && v) { e.value = v; if (t !== e.type) { e.type = t; e.dataset.peek = 1; } } });
   const bar = bare ? '' : TEAM.saveBar(); document.body.classList.toggle('dirty', !!bar); $('#savebar').hidden = !bar; if ($('#savebar').innerHTML !== bar) fill($('#savebar'), bar);
   opened.forEach((k) => { const d = $(`#main details[data-d="${k}"]`); if (d) d.open = true; });
   if (fid && fid !== 'main' && $('#' + fid)) { $('#' + fid).focus({ preventScroll: true }); if (caret !== null) $('#' + fid).setSelectionRange(caret, caret); } else if (a) $$('#main [data-a]').find((e) => e.dataset.a === a && !e.disabled)?.focus({ preventScroll: true }); if (!$('#sheet').open) LATE = {};
   if (top) scrollTo(0, 0); document.title = `${gate() ? tr('เข้าสู่ระบบ') : NAV.find((n) => n[0] === r)[1]} · OABC`;
-  cables($('#main')); board(); prepSoon();
+  FIND.fresh(); cables($('#main')); board(); prepSoon();
   // ให้ไฟบนจอเดินต่อจากเดิม ไม่เริ่มใหม่ทุกครั้งที่วาดหน้า
   $$('#main .lcd, #main .chip[aria-current]>.dot, #main .sk').forEach((e) => e.getAnimations({ subtree: true }).forEach((x) => { x.startTime = 0; }));
 }
@@ -219,7 +219,7 @@ function toast(t, back) {
 const head = (t) => `<div class="sh"><h2 id="sheetTitle">${H3(t, '#ffffff')}</h2><button type="button" class="btn c sq" data-a="close" aria-label="${tr('ปิด##close')}">${I('x', 'ink')}</button></div>`;
 // เปิดหรือวาดกล่องซ้ำ focus คือปุ่มที่ต้องอยู่ในมือต่อหลังวาดใหม่
 function sheet(fn, focus) {
-  const d = $('#sheet'), t = $('#toast'), same = d.open && sheetFn === fn, y = same ? d.scrollTop : 0; if (d.contains(t)) document.body.append(t); sheetFn = fn; fill(d, fn()); if (!d.open) d.showModal(); d.scrollTop = y;
+  const d = $('#sheet'), t = $('#toast'), same = d.open && sheetFn === fn, y = same ? d.scrollTop : 0; if (d.contains(t)) document.body.append(t); sheetFn = fn; d.classList.toggle('finds', fn === FIND.view); fill(d, fn()); if (!d.open) d.showModal(); d.scrollTop = y;
   if (focus) $$('[data-a]', d).find((e) => e.dataset.a === focus)?.focus({ preventScroll: true }); else { const n = $('#nm', d); if (n) { n.focus(); n.select(); } }
 }
 const closeSheet = () => { const d = $('#sheet'); if (d.open) d.close(); };
@@ -234,9 +234,9 @@ function showNotice() {
 }
 const ED = makeEditor({ api, far, changed: () => { draw(); showNotice(); }, say, lost: () => lock(), dialog: (d) => TEAM.dialog(d), closeDialog: (id) => TEAM.dialogGone(id), saved: (op) => { if (op !== 'Delete') readSnap(); } });
 const KIT = { esc, btn, lcd, card, li, warn, empty, led, opts, tabs, fold, D, ED, PROV, face, wide, sheet, head, close: closeSheet, toast, pcOnly, wait2, clock, askBox, need, readWork, redraw: () => draw(), lost: () => lock(), far, UI, out, sheetNow: () => sheetFn, reload() { ED.load(); readSnap(); readQuota(); }, async enter() { closeSheet(); await boot(); scrollTo(0, 0); } };
-const TEAM = makeTeam(KIT), PROJ = makeProjects(KIT), SET = makeSettings(KIT), DOOR = makeDoor({ ...KIT, redraw: () => { draw(); DOOR.hold(); } }); DOOR.take();
+const TEAM = makeTeam(KIT), FIND = makeFind({ ...KIT, depts: () => TEAM.depts() }), PROJ = makeProjects(KIT), SET = makeSettings(KIT), DOOR = makeDoor({ ...KIT, redraw: () => { draw(); DOOR.hold(); } }); DOOR.take();
 const ACT = {
-  ...TEAM.ACT, ...PROJ.ACT, ...SET.ACT, ...DOOR.ACT, close: closeSheet, undo() { const f = undo; undo = null; $('#toast').hidden = true; f?.(); },
+  ...TEAM.ACT, ...PROJ.ACT, ...SET.ACT, ...DOOR.ACT, close: closeSheet, find() { FIND.show(); }, undo() { const f = undo; undo = null; $('#toast').hidden = true; f?.(); },
   async listLoad(k) { if (busy) return; busy = true; toast(tr('กำลังอ่านใหม่')); await (k === 'snap' ? readSnap() : read(k, k === 'reports' ? '/api/oabc/reports?fresh=1&now=1' : LISTS[k] + '?fresh=1')); busy = false; toast(k !== 'snap' && ['unavailable', 'unsupported'].includes(D[k]?.state) ? tr('ยังต่อ Orca ไม่ได้') : D[k] ? tr('อ่านข้อมูลใหม่แล้ว') : tr('อ่านไม่ได้ ลองอีกครั้ง')); },
   reread, lang(k) { if (k === tr.lang) return; if (ED.view().status.hasUnsavedWork) return toast(tr('บันทึกหรือทิ้งที่แก้ไว้ก่อน แล้วค่อยเปลี่ยนภาษา')); if (tr.set(k)) location.reload(); else toast(tr('เบราว์เซอร์ไม่ยอมให้จำภาษา')); }, theme(k) { UI.theme = k; keepUi(); draw(); }, fx() { UI.fx = !UI.fx; keepUi(); draw(); },
   async open(key, n) {

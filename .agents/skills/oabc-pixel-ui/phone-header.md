@@ -1,6 +1,6 @@
 # หัวหน้าเว็บบนจอแคบ (โลโก้กับชื่อโปรแกรม)
 
-ตอนนี้หน้าเว็บใช้แบบเดิม: มีแต่โลโก้ชิดซ้าย ไม่มีชื่อโปรแกรม เจ้าของลองสองแบบด้านล่างแล้วให้เก็บค่าไว้ และยกเลิกการแก้ อย่าใส่ชื่อเองถ้าเจ้าของไม่ได้ขอ
+ตอนนี้หน้าเว็บใช้แบบเดิม: โลโก้ชิดซ้าย ปุ่มแว่นขยายชิดขวา ไม่มีชื่อโปรแกรม เจ้าของลองสองแบบด้านล่างแล้วให้เก็บค่าไว้ และยกเลิกการแก้ อย่าใส่ชื่อเองถ้าเจ้าของไม่ได้ขอ
 
 ทั้งสองแบบปรับลงตัวแล้ว สลับได้โดยเปลี่ยนสองที่: `topHtml` ใน `public/next/app.js` และกฎ `.top` ใน `public/next/style.css` (จนถึงก่อน `.top .g`) บนจอคอมไม่เกี่ยว
 
@@ -42,10 +42,13 @@ const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหล
 
 ## แบบเดิม (ใช้อยู่ตอนนี้)
 
+โลโก้ห่างขอบซ้าย 18px (วงโลโก้) ปุ่มแว่นขยาย 46px ห่างขอบขวา 18px เท่ากัน และกึ่งกลางความสูงของวงโลโก้ กดแล้วเปิดกล่องค้นหา (`find.js`)
+ถ้าจะใช้สองแบบด้านบน ต้องเหลือที่ให้ปุ่มนี้ด้วย ค่าที่จดไว้ทำก่อนมีปุ่ม
+
 ```js
-const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหลัก')}">${MARK(1.25)}</a>`;
+const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหลัก')}">${MARK(1.25)}</a><span class="g"></span><button type="button" class="btn sq" data-a="find" aria-label="${tr('ค้นหา')}">${I('find', 'ink')}</button>`;
 ```
 
 ```css
-.top{display:flex;align-items:center;gap:10px;padding:12px 18px 0}.top a{margin-left:-5px}
+.top{display:flex;align-items:center;gap:10px;padding:12px 18px 0}.top a{margin-left:-5px}.top .sq{position:relative;top:3px}
 ```

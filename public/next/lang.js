@@ -3,6 +3,21 @@
 // เพิ่มหรือแก้ข้อความไทยแล้วต้องแก้คำแปลในนี้ด้วย เทสต์ใน oabc-bot-work.test.ts จะบอกถ้าขาด
 {
 const EN = {
+  // find.js คำที่คนอาจพิมพ์ และข้อความในกล่องค้นหา
+  "ทีม โมเดล คนทำ คนตรวจ ตัวสำรอง ลำดับ": "team model worker reviewer backup order",
+  "ข้อห้าม บล็อก โมเดล": "block rule model",
+  "คำถามจากบอท ค้าง": "question from bot pending",
+  "เหลือเท่าไร เปอร์เซ็นต์ ลิมิต": "usage left percent limit",
+  "เปลี่ยนชุดโมเดล สร้างโปรไฟล์": "change model set create profile",
+  "บอทใหม่ รายชื่อ": "new bot list sync",
+  "ลองใหม่ คิดละเอียดขึ้น": "retry think harder",
+  "สี มืด สว่าง กลางคืน": "color dark light night mode",
+  "รุ่นใหม่": "new version upgrade",
+  "ไปที่": "Go to",
+  "เช่น โควตา ธีม Friday": "Try quota, theme or Friday",
+  "เจอ {0} อย่าง": "{0|result|results}",
+  "ไม่เจอ “{0}”": "No match for “{0}”",
+  "ลองคำอื่น เช่น ธีม โควตา รหัสผ่าน": "Try another word, like theme, quota or password",
   // door.js
   "มือถือ Android": "Android phone",
   "มือถือ iPhone": "iPhone",
@@ -688,6 +703,8 @@ const fill = (s, a) => s.replace(/\{(\d)(?:\|([^|}]*)\|([^}]*))?\}/g, (m, i, one
 const tr = (key, ...args) => fill(lang === 'en' && Object.hasOwn(EN, key) ? EN[key] : key.split('##')[0], args);
 Object.assign(tr, {
   lang, thai: 'ไทย', locale: lang === 'en' ? 'en-GB' : 'th-TH', known: (key) => Object.hasOwn(EN, key),
+  // คำไทยกับอังกฤษคู่กัน ใช้เทียบคำในกล่องค้นหา ไม่ได้เอาไปแสดง
+  all: (key) => ` ${key.split('##')[0]} ${EN[key] || ''} `,
   err: (code, status) => (typeof code === 'string' && Object.hasOwn(ERR, code) ? ERR[code] : status === 429 ? tr('กดถี่เกินไป รอสักครู่แล้วลองใหม่') : status >= 500 ? tr('โปรแกรม OABC ทำรายการนี้ไม่สำเร็จ') : ''),
   // หน้าเดิมจำภาษาด้วยสองชื่อนี้ ใช้ชื่อเดียวกันทั้งสองหน้าจึงเป็นภาษาเดียวกัน
   set(next) { try { for (const k of ['oabc-lang', 'orca-legacy-lang']) localStorage.setItem(k, next === 'en' ? 'en' : 'th'); return true; } catch { return false; } },
