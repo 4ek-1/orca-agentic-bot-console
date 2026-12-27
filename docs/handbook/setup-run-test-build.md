@@ -547,8 +547,8 @@ OABC stores ด้วย `npm run test:oabc-store`, OABC foundations ด้ว�
   oabc-path-guard,oabc-rules-conflicts,oabc-rules-render,oabc-rules-skills,oabc-rules-store,oabc-rules-target,oabc-scaffold-apply,
   oabc-scaffold-ignore-git,oabc-secret-approvals,oabc-settings-tools,oabc-store,oabc-write-routes,oabc-write,path-containment,policy,quota-policy,
   rate-limit,remote-access,reset-password-cli,routes,server-v2,server,store,types,unicode-case-fold}.js`
-- `public/` ต้องมี 42 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
-  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,edit,kit,logo,projects,team}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
+- `public/` ต้องมี 44 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
+  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,door,edit,kit,logo,projects,settings,team}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
   `oabc-home-preview.json`,
   `components/{blocked-panel,choice-list,department-card,departments-panel,
   pairing-modal,profile-editor-state,qr-svg,quota-strip,render-gate,settings-panel}.js` และ OABC brand/font ชุด
@@ -726,4 +726,4 @@ npm run tauri:build            # release build เปิด updater artifacts (�
 1. `git clone --branch new-look <repo>` ลงโฟลเดอร์ใหม่ แล้ว `npm ci`
 2. ปิด OABC ที่ใช้อยู่ คัดลอกโฟลเดอร์ข้อมูล (`DATA_DIR`) ไปไว้นอก repo แล้วเปิดตัวเดิมกลับได้ ห้ามแก้หรือย้ายของเดิม
 3. ตั้ง `DATA_DIR` เป็นชุดที่คัดลอก, `PORT=3100`, `ORCA_CONSOLE_REMOTE_ACCESS=fake` (กันไม่ให้แตะ Tailscale/Cloudflare จริง) แล้ว `npm start`
-4. เข้าสู่ระบบที่ `http://127.0.0.1:3100/` ด้วยรหัสเดิม แล้วเปิด `http://127.0.0.1:3100/next.html`
+4. เปิด `http://127.0.0.1:3100/next.html` แล้วเข้าสู่ระบบด้วยรหัสเดิม (การเปลี่ยนรหัสหรือตั้งค่าในชุดนี้มีผลเฉพาะชุดที่คัดลอก)

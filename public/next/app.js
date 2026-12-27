@@ -1,5 +1,5 @@
-// OABC หน้าใหม่ รอบ 2: หน้าหลัก ทีมบอท โปรเจกต์ ใช้ข้อมูลจริง ตั้งค่าส่วนใหญ่ยังพาไปหน้าเดิม
-// ไฟล์นี้คือโครงหน้า ข้อมูล และหน้าหลัก ส่วน edit.js ต่อกับตัวแก้โปรไฟล์ team.js กับ projects.js คือหน้าของสองเมนูนั้น
+// OABC หน้าใหม่ รอบ 3: ทุกเมนูใช้ข้อมูลจริง เปิดจากมือถือที่จับคู่ได้แบบดูอย่างเดียว
+// ไฟล์นี้คือโครงหน้า ข้อมูล และหน้าหลัก ส่วน edit.js ต่อกับตัวแก้โปรไฟล์ team.js projects.js settings.js คือหน้าของเมนูนั้น และ door.js คือหน้าเข้าสู่ระบบ
 // ข้อมูลมาจาก API บนเครื่องนี้เท่านั้น ข้อความทุกชิ้นที่มาจากบอทต้องผ่าน esc() หรือวาดเป็นพิกเซล ห้ามใส่เป็น HTML ตรง ๆ
 {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -8,8 +8,10 @@ const wide = () => matchMedia('(min-width:960px)').matches, clamp = (v, a, b) =>
 
 // ---------- ข้อมูล ----------
 // แต่ละก้อนเป็น undefined ตอนยังไม่เคยอ่าน และ null เมื่ออ่านไม่ได้
-const D = { auth: undefined, snap: undefined, work: undefined, quota: undefined, projects: undefined, reports: undefined }, WORK_EVERY = 60000;
+const D = { auth: undefined, snap: undefined, work: undefined, quota: undefined, projects: undefined, reports: undefined, phone: undefined, health: undefined }, WORK_EVERY = 60000;
 let workAt = 0, busy = false;
+// เปิดจากเครื่องอื่น: เซิร์ฟเวอร์ให้แค่สรุปของบอท โควตา และเรื่องของเครื่องนั้นเอง
+const far = () => !!D.auth?.authenticated && D.auth.isLoopbackDirect === false;
 async function api(path, options) {
   const r = await fetch(path, { credentials: 'same-origin', headers: { accept: 'application/json', ...(options?.body ? { 'content-type': 'application/json' } : {}) }, ...options });
   const body = await r.json().catch(() => null); return { status: r.status, ok: r.ok, body };
@@ -28,12 +30,12 @@ async function read(name, path) {
     }
   } catch { if (turn[name] === me) put(name, null); }
 }
-async function lock() { if (!D.auth?.authenticated) return; D.auth = { authenticated: false }; closeFeed(); closeSheet(); ED.send({ type: 'authLost' }); draw(true); }
+async function lock() { if (!D.auth?.authenticated) return; D.auth = { ...D.auth, authenticated: false }; closeFeed(); closeSheet(); ED.send({ type: 'authLost' }); draw(true); }
 // ข้อมูลของทีม โปรเจกต์ และรายงาน อ่านเมื่อเปิดหน้านั้นครั้งแรก
 const asked = {}, LISTS = { projects: '/api/oabc/projects', reports: '/api/oabc/reports?now=1' };
 function need(k) { if (!D.auth?.authenticated || (asked[k] && (k !== 'reports' || Date.now() - asked[k] < 60000))) return; asked[k] = Date.now(); setTimeout(() => (k === 'team' ? ED.load(false) : read(k, LISTS[k]))); }
-const readSnap = () => read('snap', '/api/oabc/snapshot'), readQuota = () => read('quota', '/api/quota');
-const readWork = (fresh) => { workAt = Date.now(); return read('work', `/api/oabc/bot-work?${fresh ? 'fresh=1&' : ''}now=1`); };
+const readSnap = () => (far() ? null : read('snap', '/api/oabc/snapshot')), readQuota = () => read('quota', '/api/quota');
+const readWork = (fresh) => { workAt = Date.now(); return far() ? read('phone', '/api/phone-summary') : read('work', `/api/oabc/bot-work?${fresh ? 'fresh=1&' : ''}now=1`); };
 let feed = null;
 const closeFeed = () => { feed?.close(); feed = null; };
 function openFeed() {
@@ -42,14 +44,15 @@ function openFeed() {
 }
 async function boot() {
   try { const r = await api('/api/auth-state'); D.auth = r.ok ? r.body : null; } catch { D.auth = null; }
-  draw(); if (!D.auth?.authenticated) return;
+  NAV = ALLNAV.filter((n) => !far() || n[0] === 'home' || n[0] === 'setup'); draw(); DOOR.hold(); if (!D.auth?.authenticated) return;
   if (asked.team) ED.load(false);
+  if (far()) { await Promise.all([readWork(), readQuota()]); return; }
   // งานของบอทต้องถาม Orca ทีละตัว หน้าทีมจึงให้รายชื่อและโมเดลขึ้นก่อน
   workAt = Date.now(); const first = Promise.all([readSnap(), readQuota()]); if (route() === 'team') await Promise.all([first, ED.loaded()]); const work = readWork(); await first; openFeed(); await work;
   // หน้าแรกครบแล้วค่อยเตรียมหน้าอื่นไว้ กดไปแล้วจะขึ้นทันที
   if (!document.hidden && D.work && !D.work.remote) { need('team'); need('projects'); await nap(50); await ED.loaded(); need('reports'); }
 }
-async function reread() { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); if (!D.auth?.authenticated) await boot(); else await Promise.all([readSnap(), readQuota(), readWork(true)]); busy = false; toast(D.work === null || D.work?.state === 'unavailable' ? 'ยังต่อ Orca ไม่ได้' : 'อ่านข้อมูลใหม่แล้ว'); }
+async function reread() { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); if (!D.auth?.authenticated) await boot(); else await Promise.all([readSnap(), readQuota(), readWork(true)]); busy = false; if (!D.auth?.authenticated) return toast(D.auth ? 'เข้าสู่ระบบก่อน' : 'โปรแกรม OABC ยังไม่ตอบ'); const w = far() ? D.phone : D.work; toast(w === null || w?.state === 'unavailable' ? 'ยังต่อ Orca ไม่ได้' : 'อ่านข้อมูลใหม่แล้ว'); }
 const live = () => !document.hidden && D.auth?.authenticated && !D.work?.remote && !ED.loading() && !(asked.reports && D.reports === undefined);
 setInterval(() => { if (live() && Date.now() - workAt >= WORK_EVERY) readWork(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D.auth && !D.auth.authenticated) return boot(); if (live() && Date.now() - workAt > 10000) { readWork(); readSnap(); } });
@@ -95,23 +98,30 @@ function quotaBox(u, stop) {
 }
 const NOTE = { 'project-bindings-corrupt': 'ไฟล์โปรเจกต์อ่านไม่ได้ แอปยังไม่ได้แตะไฟล์นั้น', 'quota-policy-corrupt': 'ไฟล์เกณฑ์โควตาอ่านไม่ได้ แอปยังไม่ได้แตะไฟล์นั้น' };
 const pcOnly = () => empty('pc', 'ดูได้บนคอม', 'เรื่องของบอทเปิดดูได้เฉพาะบนคอมเครื่องที่ติดตั้ง OABC');
-const NOQUOTA = { 'reading-stale': 'ตัวเลขที่จดไว้ล่าสุดเก่าเกินไป และถามจาก Orca ไม่สำเร็จ ลองเปิด Orca แล้วกดอ่านใหม่', 'thresholds-unreadable': 'หาไฟล์เกณฑ์โควตาไม่เจอ ตรวจที่อยู่ไฟล์ในตั้งค่าของหน้าเดิม' };
+const NOQUOTA = { 'reading-stale': 'ตัวเลขที่จดไว้ล่าสุดเก่าเกินไป และถามจาก Orca ไม่สำเร็จ ลองเปิด Orca แล้วกดอ่านใหม่', 'thresholds-unreadable': 'หาไฟล์เกณฑ์โควตาไม่เจอ ตรวจที่อยู่ไฟล์ในตั้งค่า > โควตา' };
+const quotaCard = (stop) => { const q = D.quota, U = [...(q?.units || [])].sort((a, b) => RANK.indexOf(unitState(a)) - RANK.indexOf(unitState(b))); return card('โควตาที่ใช้ไป', q === undefined ? wait2 : U.length ? li(U.map((u) => quotaBox(u, stop))) + `<div class="ln"></div><p class="m">${stop ? 'เส้นตั้งคือจุดที่หยุดใช้ค่ายนั้น · ' : ''}<span data-at="quota"></span>${q.stale ? ' · ข้อมูลเก่า' : ''}</p>` : `<p><b>ยังอ่านโควตาไม่ได้</b></p><p class="m">${NOQUOTA[q?.errorCode] || 'โปรแกรม OABC ไม่ตอบเรื่องโควตา ลองกดอ่านใหม่'}</p>`, 'o'); };
+const again = () => card('', `<div class="row">${btn('อ่านใหม่', 'reread', 'd', 'sync')}</div><p class="m" style="margin-top:8px"><span data-at="work"></span></p>`);
+// หน้าหลักบนมือถือ: ชื่อบอท สถานะ และจำนวนเท่านั้น เซิร์ฟเวอร์ไม่ส่งข้อความที่บอทเขียนมาเลย
+function homeFar() {
+  const w = D.phone, B2 = (w?.bots || []).map((b, i) => ({ ...b, name: b.name || `บอทตัวที่ ${i + 1}` })), n = w?.waiting || 0, W2 = B2.filter((b) => b.waiting), work = B2.filter((b) => b.status === 'in-progress').length, down = w === null || w?.state === 'unavailable', old = w?.state === 'unsupported', left = B2.filter((b) => b.status === 'reading').length, got = B2.length - left;
+  const [t, sub, art] = w === undefined ? ['กำลังอ่าน', 'รอข้อมูลจากคอมสักครู่', 'sync'] : down ? ['ต่อ Orca ไม่ได้', 'ตรวจว่า Orca บนคอมยังเปิดอยู่', 'Monday'] : old ? ['อ่านงานบอทไม่ได้', 'Orca รุ่นนี้ยังไม่บอกว่าบอททำอะไรอยู่', 'Monday'] : left && !n ? ['กำลังอ่าน', `ถามบอทแล้ว ${got} จาก ${B2.length} ตัว`, 'sync'] : [n ? `มี ${n} เรื่อง` : 'ไม่มีอะไรรอ', `${n ? 'รอคุณตอบ · ' : ''}${B2.length ? `บอททำงานอยู่ ${work} ตัว` : 'ยังไม่พบบอทใน Orca'}`, n ? W2[0].name : 'Friday'];
+  const row = (b, end, s = '') => `<div class="row"><span class="face n">${B(face(b.name), 2.5)}</span><span class="g"><b>${esc(b.name)}</b>${s ? `<span class="m" style="display:block">${s}</span>` : ''}</span>${end}</div>`;
+  const ask = card('รอคุณตอบ', w === undefined ? wait2 : down || old ? empty('ask', 'ยังไม่รู้', 'ถ้าบอทถามอะไรไว้ ให้ดูใน Orca ก่อน') : n ? li(W2.map((b) => row(b, led('needs-you', `${b.waiting} เรื่อง`)))) + '<div class="ln"></div><p class="m">อ่านคำถามและตอบได้ใน Orca บนคอม ข้อความไม่ส่งมาที่มือถือ</p>' : left ? wait2 : w.state === 'partial' ? empty('ask', 'ไม่พบเรื่องที่รอ', 'แต่มีบอทบางตัวที่อ่านไม่ได้') : empty('Friday', 'ไม่มีเรื่องค้าง', 'ถ้าบอทติดอะไร จำนวนจะขึ้นที่นี่'));
+  const team = card('ทีมตอนนี้', w === undefined ? wait2 : B2.length ? li(B2.map((b) => row(b, led(b.status)))) : `<p class="m">${down ? 'ต่อ Orca ไม่ได้ จึงไม่รู้ว่าบอททำอะไรอยู่' : 'ยังไม่พบบอทใน Orca'}</p>`);
+  return lcd(t, sub, art, null, left ? got / B2.length : 0) + `<div class="cols"><div>${ask}${team}</div><div>${quotaCard(D.quota?.thresholds?.gates?.stop)}${again()}</div></div>`;
+}
 function home() {
-  const w = D.work, s = D.snap, A = asks(), n = A.length, B2 = w?.bots || [], work = B2.filter((b) => b.status === 'in-progress').length, down = w === null || w?.state === 'unavailable', old = w?.state === 'unsupported', far = w?.remote, left = B2.filter((b) => b.status === 'reading').length, got = B2.length - left;
-  const [t, sub, art] = w === undefined ? ['กำลังอ่าน', 'รอข้อมูลจาก Orca สักครู่', 'sync'] : far ? ['OABC', 'เปิดจากเครื่องอื่นอยู่', 'phone'] : down ? ['ต่อ Orca ไม่ได้', 'เปิด Orca บนคอมเครื่องนี้ แล้วกดอ่านใหม่', 'Monday'] : old ? ['อ่านงานบอทไม่ได้', 'Orca รุ่นนี้ยังไม่บอกว่าบอททำอะไรอยู่', 'Monday'] : left && !n ? ['กำลังอ่าน', `ถามบอทแล้ว ${got} จาก ${B2.length} ตัว`, 'sync'] : [n ? `มี ${n} เรื่อง` : 'ไม่มีอะไรรอ', `${n ? 'รอคุณตอบ · ' : ''}${B2.length ? `บอททำงานอยู่ ${work} ตัว` : 'ยังไม่พบบอทใน Orca'}`, n ? A[0].botName : 'Friday'];
+  if (far()) return homeFar();
+  const w = D.work, s = D.snap, A = asks(), n = A.length, B2 = w?.bots || [], work = B2.filter((b) => b.status === 'in-progress').length, down = w === null || w?.state === 'unavailable', old = w?.state === 'unsupported', left = B2.filter((b) => b.status === 'reading').length, got = B2.length - left;
+  const [t, sub, art] = w === undefined ? ['กำลังอ่าน', 'รอข้อมูลจาก Orca สักครู่', 'sync'] : down ? ['ต่อ Orca ไม่ได้', 'เปิด Orca บนคอมเครื่องนี้ แล้วกดอ่านใหม่', 'Monday'] : old ? ['อ่านงานบอทไม่ได้', 'Orca รุ่นนี้ยังไม่บอกว่าบอททำอะไรอยู่', 'Monday'] : left && !n ? ['กำลังอ่าน', `ถามบอทแล้ว ${got} จาก ${B2.length} ตัว`, 'sync'] : [n ? `มี ${n} เรื่อง` : 'ไม่มีอะไรรอ', `${n ? 'รอคุณตอบ · ' : ''}${B2.length ? `บอททำงานอยู่ ${work} ตัว` : 'ยังไม่พบบอทใน Orca'}`, n ? A[0].botName : 'Friday'];
   const al = []; if (w?.state === 'partial') al.push(`อ่านงานของ ${esc(B2.filter((b) => b.status === 'unknown').map((b) => b.name).join(' ') || 'บอทบางตัว')} ไม่ได้ เรื่องที่รออาจไม่ครบ`); if (w?.truncated) al.push('งานเยอะเกินที่หน้านี้แสดงได้ ดูทั้งหมดใน Orca'); if (s === null) al.push('อ่านข้อมูลของ OABC ไม่ได้ ลองกดอ่านใหม่');
-  const ask = card('รอคุณตอบ', w === undefined ? wait2 : far ? pcOnly() : down || old ? empty('ask', 'ยังไม่รู้', 'ถ้าบอทถามอะไรไว้ ให้ดูใน Orca ก่อน') : n ? li(A.map(askBox)) : left ? wait2 : w.state === 'partial' ? empty('ask', 'ไม่พบเรื่องที่รอ', 'แต่มีบอทบางตัวที่อ่านไม่ได้') : empty('Friday', 'ไม่มีเรื่องค้าง', 'ถ้าบอทติดอะไร จะขึ้นที่นี่ก่อนเสมอ'));
-  const team = card('ทีมตอนนี้', w === undefined ? wait2 : far ? '<p class="m">ดูได้บนคอม</p>' : B2.length ? li(B2.map(botRow)) + '<div class="lks"><a class="lk" href="#team">ดูทีมทั้งหมด</a></div>' : `<p class="m">${down ? 'ต่อ Orca ไม่ได้ จึงไม่รู้ว่าบอททำอะไรอยู่' : 'ยังไม่พบบอทใน Orca'}</p>`);
-  const q = D.quota, stop = s?.quotaPolicy?.stop || q?.thresholds?.gates?.stop, U = [...(q?.units || [])].sort((a, b) => RANK.indexOf(unitState(a)) - RANK.indexOf(unitState(b)));
-  const quota = card('โควตาที่ใช้ไป', q === undefined ? wait2 : U.length ? li(U.map((u) => quotaBox(u, stop))) + `<div class="ln"></div><p class="m">${stop ? 'เส้นตั้งคือจุดที่หยุดใช้ค่ายนั้น · ' : ''}<span data-at="quota"></span>${q.stale ? ' · ข้อมูลเก่า' : ''}</p>` : `<p><b>ยังอ่านโควตาไม่ได้</b></p><p class="m">${NOQUOTA[q?.errorCode] || 'โปรแกรม OABC ไม่ตอบเรื่องโควตา ลองกดอ่านใหม่'}</p>`, 'o');
+  const ask = card('รอคุณตอบ', w === undefined ? wait2 : down || old ? empty('ask', 'ยังไม่รู้', 'ถ้าบอทถามอะไรไว้ ให้ดูใน Orca ก่อน') : n ? li(A.map(askBox)) : left ? wait2 : w.state === 'partial' ? empty('ask', 'ไม่พบเรื่องที่รอ', 'แต่มีบอทบางตัวที่อ่านไม่ได้') : empty('Friday', 'ไม่มีเรื่องค้าง', 'ถ้าบอทติดอะไร จะขึ้นที่นี่ก่อนเสมอ'));
+  const team = card('ทีมตอนนี้', w === undefined ? wait2 : B2.length ? li(B2.map(botRow)) + '<div class="lks"><a class="lk" href="#team">ดูทีมทั้งหมด</a></div>' : `<p class="m">${down ? 'ต่อ Orca ไม่ได้ จึงไม่รู้ว่าบอททำอะไรอยู่' : 'ยังไม่พบบอทใน Orca'}</p>`);
+  const quota = quotaCard(s?.quotaPolicy?.stop || D.quota?.thresholds?.gates?.stop);
   const p = s?.home?.activeProfile, prof = card('โปรไฟล์', s === undefined ? wait2 : p ? `<div class="row"><div class="g">${H3(ED.thai(p.name), 'silk', 90)}<p class="m">ชุดโมเดลของทั้งทีม สลับทีเดียวเปลี่ยนทุกแผนก</p></div>${led('use')}</div><div class="row" style="margin-top:10px">${btn('สลับโปรไฟล์', 'profiles', 'd', 'sync')}</div>` : `<p class="m">${s?.remote ? 'ดูได้บนคอม' : 'ยังไม่ได้เลือกโปรไฟล์'}</p>${s && !s.remote ? `<div class="row" style="margin-top:10px">${btn('เลือกโปรไฟล์', 'profiles', 'd')}</div>` : ''}`);
   const N = s?.home?.needsYou || [], bad = [...new Set(N.map((x) => NOTE[x.id] || 'รายชื่อแผนกมีเรื่องควรตรวจ ดูในหน้าเดิม'))], look = bad.length ? card('ควรดู', li(bad.map((x) => `<div class="row">${I('warn')}<p class="g">${x}</p></div>`))) : '';
-  return lcd(t, sub, art, null, left ? got / B2.length : 0) + (al.length ? `<div class="sec">${al.map(warn).join('')}</div>` : '') + `<div class="cols"><div>${ask}${team}${wide() ? prof : ''}</div><div>${quota}${wide() ? '' : prof}${look}${card('', `<div class="row">${btn('อ่านใหม่', 'reread', 'd', 'sync')}</div><p class="m" style="margin-top:8px"><span data-at="work"></span></p>`)}</div></div>`;
+  return lcd(t, sub, art, null, left ? got / B2.length : 0) + (al.length ? `<div class="sec">${al.map(warn).join('')}</div>` : '') + `<div class="cols"><div>${ask}${team}${wide() ? prof : ''}</div><div>${quota}${wide() ? '' : prof}${look}${again()}</div></div>`;
 }
-
-// ---------- ตั้งค่า และหน้าประตู ----------
-const setup = () => lcd('ตั้งค่า', 'หน้าตาของหน้าใหม่ เก็บไว้ในเครื่องนี้', 'gear') + `<div class="cols">${card('หน้าตา', `<p><b>ธีม</b></p>${opts('theme', UI.theme, [['auto', 'ตามเครื่อง'], ['light', 'สว่าง'], ['dark', 'มืด']])}<div class="ln"></div><div class="set"><div class="g"><b>เอฟเฟกต์แสงไฟ</b><p class="m">ไฟวิ่ง แสงบนจอ และโลโก้ขยับ</p></div><span class="end"><button type="button" class="sw" role="switch" aria-checked="${UI.fx}" aria-label="เอฟเฟกต์แสงไฟ" data-a="fx"></button></span></div>`)}${card('ตั้งค่าอื่น', `<p style="margin-bottom:12px">โควตา มือถือ รหัสผ่าน และสำรองข้อมูล จะมาในรอบ 3 ระหว่างนี้ใช้หน้าเดิมได้ตามปกติ</p><div class="row">${out('เปิดหน้าเดิม', '/#settings', '', 'next')}</div>`, 'o')}</div>`;
-const door = () => { const a = D.auth; return a === undefined ? lcd('กำลังเปิด', 'รอสักครู่', 'sync') : a === null ? lcd('เปิดไม่ได้', 'โปรแกรม OABC ไม่ตอบ', 'Monday') + `<div class="cols">${card('', `<p style="margin-bottom:12px">ตรวจว่า OABC ยังเปิดอยู่ แล้วลองอีกครั้ง</p><div class="row">${btn('ลองใหม่', 'reread', '', 'sync')}</div>`)}</div>` : lcd('เข้าสู่ระบบก่อน', a.settingsError ? 'ไฟล์ตั้งค่าของ OABC อ่านไม่ได้' : 'หน้าใหม่ใช้รหัสเดียวกับหน้าเดิม', 'lock') + `<div class="cols">${card('', `<p style="margin-bottom:12px">เข้าสู่ระบบที่หน้าเดิม ซึ่งจะเปิดในแท็บใหม่ แล้วกลับมาที่แท็บนี้${ED.view().status.hasUnsavedWork ? ' สิ่งที่คุณแก้ค้างไว้ยังอยู่' : ''}</p><div class="row">${out('ไปหน้าเข้าสู่ระบบ', '/', '', 'lock', 1)}</div>`)}</div>`; };
 
 // ---------- หน้าตาที่จำไว้ในเครื่อง ----------
 const KEY = 'oabc-next-ui', UI = { theme: 'auto', fx: true };
@@ -119,26 +129,27 @@ try { const v = JSON.parse(localStorage.getItem(KEY)); if (['auto', 'light', 'da
 const keepUi = () => { try { localStorage.setItem(KEY, JSON.stringify(UI)); } catch { /* เก็บไม่ได้ก็ใช้ต่อในหน้านี้ */ } };
 
 // ---------- วาดหน้าจอ ----------
-const NAV = [['home', 'หน้าหลัก', 'home'], ['team', 'ทีมบอท', 'team'], ['projects', 'โปรเจกต์', 'folder'], ['setup', 'ตั้งค่า', 'gear']];
+const ALLNAV = [['home', 'หน้าหลัก', 'home'], ['team', 'ทีมบอท', 'team'], ['projects', 'โปรเจกต์', 'folder'], ['setup', 'ตั้งค่า', 'gear']]; let NAV = ALLNAV;
 // #team-bots แปลว่าเมนู team หน้าย่อย bots
 const where = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* ลิงก์เสีย กลับหน้าหลัก */ } const i = h.indexOf('-'), r = i < 0 ? h : h.slice(0, i); return NAV.some((n) => n[0] === r) ? [r, i < 0 ? '' : h.slice(i + 1)] : ['home', '']; }, route = () => where()[0], gate = () => !D.auth?.authenticated;
 // หน้าใดหน้าหนึ่งพลาด ต้องไม่ทำให้ทั้งแอปค้าง
 function page(r, id = '') {
-  try { return gate() ? door() : r === 'team' ? TEAM.page(id) : r === 'projects' ? PROJ.page(id) : r === 'setup' ? setup() : home(); } catch (e) { console.error(e); return lcd('แสดงหน้านี้ไม่ได้', 'ข้อมูลและสิ่งที่แก้ค้างไว้ยังอยู่', 'Monday') + card('', `<p style="margin-bottom:12px">ลองอ่านใหม่ ถ้ายังเป็นอยู่ ใช้หน้าเดิมไปก่อน</p><div class="row">${btn('อ่านใหม่', 'reread', '', 'sync')}${out('เปิดหน้าเดิม', '/', 'd')}</div>`); }
+  try { return gate() ? DOOR.page() : r === 'team' ? TEAM.page(id) : r === 'projects' ? PROJ.page(id) : r === 'setup' ? SET.page(id) : home(); } catch (e) { console.error(e); return lcd('แสดงหน้านี้ไม่ได้', 'ข้อมูลและสิ่งที่แก้ค้างไว้ยังอยู่', 'Monday') + card('', `<p style="margin-bottom:12px">ลองอ่านใหม่ ถ้ายังเป็นอยู่ ใช้หน้าเดิมไปก่อน</p><div class="row">${btn('อ่านใหม่', 'reread', '', 'sync')}${out('เปิดหน้าเดิม', '/', 'd')}</div>`); }
 }
-const navHtml = (r) => { const n = asks().length; return NAV.map(([h, t, ic]) => { const on = r === h; return `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${I(ic, on ? 'ink' : 'white', 2)}<span>${t}</span>${h === 'home' && n ? `<span class="n" aria-label="รอ ${n} เรื่อง">${n}</span>` : ''}</a>`; }).join(''); };
+const waitN = () => (far() ? D.phone?.waiting || 0 : asks().length);
+const navHtml = (r) => { const n = waitN(); return NAV.map(([h, t, ic]) => { const on = r === h; return `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${I(ic, on ? 'ink' : 'white', 2)}<span>${t}</span>${h === 'home' && n ? `<span class="n" aria-label="รอ ${n} เรื่อง">${n}</span>` : ''}</a>`; }).join(''); };
 // วาดเมนูล่างใหม่เฉพาะเมื่อเปลี่ยนจริง ไม่งั้นการแตะที่คาบเกี่ยวกับการวาดจะหาย
-let tabKey = ''; const fillTabs = (r) => { const k = [r, asks().length, pal.pcb, document.fonts.status].join(); if (k !== tabKey) { tabKey = k; fill($('#tabs'), navHtml(r)); } };
+let tabKey = ''; const fillTabs = (r) => { const k = [r, NAV.length, waitN(), pal.pcb, document.fonts.status].join(); if (k !== tabKey) { tabKey = k; fill($('#tabs'), navHtml(r)); } };
 const topHtml = () => `<a href="#home" aria-label="OABC หน้าหลัก">${MARK(1.25)}</a><span class="g"></span><a class="tag" href="/">หน้าเดิม</a>`;
-const stamp = () => { const s = { work: D.work?.observedAt, quota: D.quota?.fetchedAt }; $$('[data-at]').forEach((e) => { const t = clock(s[e.dataset.at]); e.textContent = t ? `อ่านเมื่อ ${t}` : ''; }); };
+const stamp = () => { const s = { work: (far() ? D.phone : D.work)?.observedAt, quota: D.quota?.fetchedAt }; $$('[data-at]').forEach((e) => { const t = clock(s[e.dataset.at]); e.textContent = t ? `อ่านเมื่อ ${t}` : ''; }); };
 let lastW = 0;
 function draw(top) {
   // ไม่วาดทับระหว่างนิ้วกำลังปัด วาดหลังปล่อย
   if (swipe && !top) { late = true; return; } late = false;
-  const [r, id] = where(), ae = document.activeElement, inMain = ae?.closest?.('main'), a = inMain && ae.dataset.a, fid = inMain && ae.id, caret = fid === 'f-q' ? ae.selectionStart : null, opened = top ? [] : $$('#main details[open]').map((d) => d.dataset.d), dark = UI.theme === 'dark' || (UI.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches), key = dark ? 'dark' : 'light', bare = gate();
+  const [r, id] = where(), ae = document.activeElement, inMain = ae?.closest?.('main'), a = inMain && ae.dataset.a, fid = inMain && ae.id, caret = inMain && ['text', 'search'].includes(ae.type) ? ae.selectionStart : null, typed = gate() ? $$('#main input[id]').map((e) => [e.id, e.value, e.type]) : [], opened = top ? [] : $$('#main details[open]').map((d) => d.dataset.d), dark = UI.theme === 'dark' || (UI.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches), key = dark ? 'dark' : 'light', bare = gate();
   pal = PAL[key]; document.documentElement.dataset.app = key; document.documentElement.dataset.fx = UI.fx ? 'on' : 'off'; lastW = document.documentElement.clientWidth; resetSwipe(); dropPanes();
   fill($('#rail'), bare ? '' : `<a class="br" href="#home">${MARK(2.5)}<span>Orca Agentic<br>Bot Console</span></a><nav class="nav" aria-label="เมนูหลัก">${navHtml(r)}</nav><div class="foot"><a class="tag" href="/">หน้าเดิม</a><span class="ver">หน้าใหม่ รุ่นทดลอง</span></div>`);
-  fillTabs(r); $('#tabs').hidden = bare; $('#rail').hidden = bare; document.body.style.paddingLeft = bare ? '0' : ''; fill($('#top'), bare ? '' : topHtml()); fill($('#main'), page(r, id)); stamp();
+  fillTabs(r); $('#tabs').hidden = bare; $('#rail').hidden = bare; document.body.style.paddingLeft = bare ? '0' : ''; fill($('#top'), bare ? '' : topHtml()); fill($('#main'), page(r, id)); stamp(); typed.forEach(([k, v, t]) => { const e = document.getElementById(k); if (e && v) { e.value = v; if (t !== e.type) { e.type = t; e.dataset.peek = 1; } } });
   const bar = bare ? '' : TEAM.saveBar(); document.body.classList.toggle('dirty', !!bar); $('#savebar').hidden = !bar; if ($('#savebar').innerHTML !== bar) fill($('#savebar'), bar);
   opened.forEach((k) => { const d = $(`#main details[data-d="${k}"]`); if (d) d.open = true; });
   if (fid && fid !== 'main' && $('#' + fid)) { $('#' + fid).focus({ preventScroll: true }); if (caret !== null) $('#' + fid).setSelectionRange(caret, caret); } else if (a) $$('#main [data-a]').find((e) => e.dataset.a === a && !e.disabled)?.focus({ preventScroll: true }); if (!$('#sheet').open) LATE = {};
@@ -212,7 +223,7 @@ function sheet(fn, focus) {
   if (focus) $$('[data-a]', d).find((e) => e.dataset.a === focus)?.focus({ preventScroll: true }); else { const n = $('#nm', d); if (n) { n.focus(); n.select(); } }
 }
 const closeSheet = () => { const d = $('#sheet'); if (d.open) d.close(); };
-$('#sheet').addEventListener('close', () => { if ($('#sheet').open) return; const t = $('#toast'); if (t.parentNode !== document.body) document.body.append(t); sheetFn = null; TEAM.dialogClosed(); });
+$('#sheet').addEventListener('close', () => { if ($('#sheet').open) return; const t = $('#toast'); if (t.parentNode !== document.body) document.body.append(t); const was = sheetFn; sheetFn = null; TEAM.dialogClosed(); SET.closed(was); });
 // กล่องเตือนอยู่บนสุดของหน้าทีม คนที่กดบันทึกจากที่อื่นต้องถูกพาไปเห็น
 let toNotice = false;
 const say = (t) => { if (['REVIEW_READY', 'CHECK_FAILED'].some((k) => t === ED.message(k))) toNotice = true; else toast(t); };
@@ -221,11 +232,11 @@ function showNotice() {
   if (r !== 'team' || ['bots', 'blocked'].includes(id) || id.startsWith('bot-')) { location.hash = 'team'; return; }
   const n = $('#notice'); if (!n) return; toNotice = false; $('#toast').hidden = true; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'center' });
 }
-const ED = makeEditor({ api, changed: () => { draw(); showNotice(); }, say, lost: () => lock(), dialog: (d) => TEAM.dialog(d), closeDialog: (id) => TEAM.dialogGone(id), saved: (op) => { if (op !== 'Delete') readSnap(); } });
-const KIT = { esc, btn, lcd, card, li, warn, empty, led, opts, tabs, fold, D, ED, PROV, face, wide, sheet, head, close: closeSheet, toast, pcOnly, wait2, clock, askBox, need, readWork, redraw: () => draw(), lost: () => lock() };
-const TEAM = makeTeam(KIT), PROJ = makeProjects(KIT);
+const ED = makeEditor({ api, far, changed: () => { draw(); showNotice(); }, say, lost: () => lock(), dialog: (d) => TEAM.dialog(d), closeDialog: (id) => TEAM.dialogGone(id), saved: (op) => { if (op !== 'Delete') readSnap(); } });
+const KIT = { esc, btn, lcd, card, li, warn, empty, led, opts, tabs, fold, D, ED, PROV, face, wide, sheet, head, close: closeSheet, toast, pcOnly, wait2, clock, askBox, need, readWork, redraw: () => draw(), lost: () => lock(), far, UI, out, sheetNow: () => sheetFn, reload() { ED.load(); readSnap(); readQuota(); }, async enter() { closeSheet(); await boot(); scrollTo(0, 0); } };
+const TEAM = makeTeam(KIT), PROJ = makeProjects(KIT), SET = makeSettings(KIT), DOOR = makeDoor({ ...KIT, redraw: () => { draw(); DOOR.hold(); } }); DOOR.take();
 const ACT = {
-  ...TEAM.ACT, ...PROJ.ACT, close: closeSheet, undo() { const f = undo; undo = null; $('#toast').hidden = true; f?.(); },
+  ...TEAM.ACT, ...PROJ.ACT, ...SET.ACT, ...DOOR.ACT, close: closeSheet, undo() { const f = undo; undo = null; $('#toast').hidden = true; f?.(); },
   async listLoad(k) { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); await (k === 'snap' ? readSnap() : read(k, k === 'reports' ? '/api/oabc/reports?fresh=1&now=1' : LISTS[k] + '?fresh=1')); busy = false; toast(k !== 'snap' && ['unavailable', 'unsupported'].includes(D[k]?.state) ? 'ยังต่อ Orca ไม่ได้' : D[k] ? 'อ่านข้อมูลใหม่แล้ว' : 'อ่านไม่ได้ ลองอีกครั้ง'); },
   reread, theme(k) { UI.theme = k; keepUi(); draw(); }, fx() { UI.fx = !UI.fx; keepUi(); draw(); },
   async open(key, n) {
@@ -240,10 +251,10 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [f, ...a] = b.dataset.a.split('|'); ACT[f]?.(...a);
 });
 new ResizeObserver(() => { if (!swipe) board(); }).observe($('#main'));
-document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target, n = $('#nm', f), v = n.value.trim(); if (!v) return n.focus(); const go = TEAM.FORM[f.dataset.form]; go(v, f); closeSheet(); });
+document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'setf') return SET.submit(f); if (f.id === 'doorf') return DOOR.submit(f); const n = $('#nm', f), v = n.value.trim(); if (!v) return n.focus(); const go = TEAM.FORM[f.dataset.form]; go(v, f); closeSheet(); });
 const filter = (e) => { const k = e.target.dataset?.flt; if (k && !e.isComposing) { PROJ.filter(k, e.target.value); draw(); } };
 document.addEventListener('input', filter); document.addEventListener('compositionend', filter);
-addEventListener('hashchange', () => { if (landed) { landed--; return; } closeSheet(); draw(true); showNotice(); });
+addEventListener('hashchange', () => { if (DOOR.take()) return draw(true); if (landed) { landed--; return; } closeSheet(); draw(true); showNotice(); });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (document.documentElement.clientWidth !== lastW) draw(); }, 150); });
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => draw());
 const fonts = Promise.all([500, 600, 700].map((w) => document.fonts.load(`${w} 18px "Chakra Petch"`, 'กA').catch(() => 0)));

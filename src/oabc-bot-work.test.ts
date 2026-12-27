@@ -4,7 +4,7 @@ import { readFile, rm } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { defaultCliRunner, type CliRunner } from './adapters/orca-cli';
-import { OabcBotWorkService, parseBotItems } from './oabc-bot-work';
+import { OabcBotWorkService, parseBotItems, phoneSummary } from './oabc-bot-work';
 import { createFakeRemoteAccessRunner, isFakeRemoteAccessRunner, resolveLocalReadCliRunner, resolveRemoteAccessCliRunner } from './remote-access';
 import { localBotsCliRunner } from './oabc-write-routes';
 import { createServerV2 } from './server-v2';
@@ -192,13 +192,79 @@ test('the routes need the signed-in owner on the PC and never store what a bot w
   }
 });
 
+test('a phone gets names, states and counts, and nothing a bot wrote', async () => {
+  const snapshot = await new OabcBotWorkService(fakeOrca({ Alpha: [ASK, WORK], Beta: [WORK] })).readSnapshot(named);
+  const summary = phoneSummary(snapshot, true);
+  assert.deepEqual(Object.keys(summary).sort(), ['bots', 'observedAt', 'pending', 'schemaVersion', 'state', 'truncated', 'waiting']);
+  for (const bot of summary.bots) assert.deepEqual(Object.keys(bot).sort(), ['name', 'status', 'waiting']);
+  assert.equal(summary.waiting, 1);
+  assert.equal(summary.bots.find((bot) => bot.name === 'Alpha')?.waiting, 1);
+  assert.doesNotMatch(JSON.stringify(summary), /colour|icon|Blue|Calm|ask_|raw-|"12"|:12\b/);
+  const hidden = phoneSummary(snapshot, false);
+  assert.ok(hidden.bots.every((bot) => bot.name === null));
+  assert.doesNotMatch(JSON.stringify(hidden), /Alpha|Beta|Gamma/);
+  const opaque = await new OabcBotWorkService(fakeOrca({ Alpha: [ASK] })).readSnapshot({});
+  assert.ok(phoneSummary(opaque, true).bots.every((bot) => bot.name === null), 'an opaque label is not a name');
+});
+
+test('the phone route: names for a paired device only, nothing signed out, the rest stays on the PC', async () => {
+  const dir = await createSuiteTempDir('oabc-phone-');
+  dirs.push(dir);
+  const store = new Store(dir);
+  await store.init();
+  const server = createServerV2(store, { cliRunner: fakeOrca({ Alpha: [ASK] }) });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => fetch(base + path, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+  });
+  const cookieOf = (response: Response) => String(response.headers.get('set-cookie')).split(';')[0];
+  const password = 'made-up-owner-pass';
+  const pc = cookieOf(await post('/api/setup', { password }));
+  const proxy = {
+    'x-forwarded-host': 'test-node.example.ts.net', 'x-forwarded-proto': 'https', 'x-forwarded-for': '203.0.113.30',
+  };
+  const { remoteAccess } = await store.getSettings();
+  await store.saveSettings({
+    remoteAccess: { ...remoteAccess, mode: 'tailscale-funnel', tailscaleFunnel: { url: 'https://test-node.example.ts.net' } },
+  });
+  const { code } = await (await post('/api/pairing/create', {}, { cookie: pc })).json() as { code: string };
+  const paired = cookieOf(await post('/api/pairing/redeem', { code, deviceName: 'Test phone' }, proxy));
+  const typed = cookieOf(await post('/api/login', { password }, proxy));
+  const read = (path: string, cookie: string, far = true) => fetch(base + path, { headers: { ...(far ? proxy : {}), ...(cookie ? { cookie } : {}) } });
+  const until = async (cookie: string, far = true) => {
+    for (let tries = 0; ; tries += 1) {
+      const response = await read('/api/phone-summary', cookie, far);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      const text = await response.text();
+      assert.doesNotMatch(text, /colour|Blue|raw-|ask_/);
+      const body = JSON.parse(text);
+      if (!body.pending || tries > 50) return body;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  };
+  assert.equal((await read('/api/phone-summary', '')).status, 401);
+  const phone = await until(paired);
+  assert.equal(phone.waiting, 1);
+  assert.ok(phone.bots.some((bot: { name: string }) => bot.name === 'Alpha'));
+  const stranger = await until(typed);
+  assert.equal(stranger.waiting, 1);
+  assert.ok(stranger.bots.every((bot: { name: unknown }) => bot.name === null));
+  assert.ok((await until(pc, false)).bots.some((bot: { name: string }) => bot.name === 'Alpha'));
+  for (const path of ['bot-work', 'names', 'projects', 'reports', 'snapshot']) {
+    assert.equal((await read(`/api/oabc/${path}`, paired)).status, 403, path);
+  }
+});
+
 test('the new page loads only its own files and stays apart from the old page', async () => {
   const page = await readFile('public/next.html', 'utf8');
   const sources = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(sources.includes('/next/app.js') && sources.includes('/next/style.css'));
-  for (const source of sources) assert.match(source, /^(\/(next|assets)\/|\/components\/profile-editor-state\.js$|\/favicon\.ico$|#)/, source);
+  for (const source of sources) assert.match(source, /^(\/(next|assets)\/|\/components\/(?:profile-editor-state|qr-svg)\.js$|\/favicon\.ico$|#)/, source);
   assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/, 'the CSP blocks inline script');
-  for (const file of ['app.js', 'art.js', 'edit.js', 'kit.js', 'logo.js', 'projects.js', 'style.css', 'team.js']) {
+  for (const file of ['app.js', 'art.js', 'door.js', 'edit.js', 'kit.js', 'logo.js', 'projects.js', 'settings.js', 'style.css', 'team.js']) {
     assert.doesNotMatch(await readFile(`public/next/${file}`, 'utf8'), /https?:\/\/(?!www\.w3\.org\/)/, `${file} calls nothing outside`);
   }
   const old = await readFile('public/index.html', 'utf8');

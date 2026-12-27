@@ -20,7 +20,7 @@
 | OABC Part F backup UI (items 389 + 391: wired legacy Settings backup workspace, redacted preview line diff/truncation flags, local bots/verified packs selectors, persisted Windows switch, status/approval/recovery; rules upgrade API e8207) | [`handbook/known-issues.md`](./handbook/known-issues.md) · [`handbook/architecture.md`](./handbook/architecture.md) §2.3 · [`handbook/oabc-foundations.md`](./handbook/oabc-foundations.md) §11 |
 | ทดสอบ Tauri/WebView2 แบบ local แยกข้อมูลจริง (H1 test host, หลักฐานอ่านอย่างเดียว) | [`handbook/h1-webview-test-host.md`](./handbook/h1-webview-test-host.md) |
 | H2: save/activate/delete/conflict และ restart ใน WebView2 จริง (synthetic data) | [`handbook/h2-webview-write-evidence.md`](./handbook/h2-webview-write-evidence.md) |
-| หน้าใหม่รุ่นทดลอง `/next.html` และงานของบอท | [`handbook/architecture.md`](./handbook/architecture.md) §5 · [`handbook/security.md`](./handbook/security.md) §6.2 · [`handbook/known-issues.md`](./handbook/known-issues.md) |
+| หน้าใหม่รุ่นทดลอง `/next.html` และงานของบอท | [`handbook/architecture.md`](./handbook/architecture.md) §5 · [`handbook/security.md`](./handbook/security.md) §6.2–6.4 · [`handbook/known-issues.md`](./handbook/known-issues.md) |
 | ประวัติงาน การตัดสินใจ และงานถัดไป | [`../memory/index.md`](../memory/index.md) |
 | ตาราง REST API | [`handbook/architecture.md`](./handbook/architecture.md) §5 |
 

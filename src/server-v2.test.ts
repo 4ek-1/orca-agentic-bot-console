@@ -9140,6 +9140,14 @@ function routeFixtures(profileId: string): Record<string, RouteFixture> {
       },
       validateError: errorShape(),
     },
+    'phone-summary': {
+      method: 'GET', pathname: '/api/phone-summary',
+      validateOk: (parsed, where) => {
+        assertExactKeys(parsed, where, ['schemaVersion', 'observedAt', 'state', 'waiting', 'bots', 'pending', 'truncated']);
+        for (const bot of parsed.bots) assertExactKeys(bot, `${where}.bots[]`, ['name', 'status', 'waiting']);
+      },
+      validateError: errorShape(),
+    },
     'oabc-names': {
       method: 'GET', pathname: '/api/oabc/names',
       validateOk: (parsed, where) => {

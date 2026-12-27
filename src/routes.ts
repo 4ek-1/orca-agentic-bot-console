@@ -77,7 +77,7 @@ import {
 } from './adapters/remote-access';
 import { reorderByQuota } from './adapters/autopick';
 import type { OabcLiveReadService } from './oabc-live-read';
-import { oabcBotWork } from './oabc-bot-work';
+import { oabcBotWork, phoneSummary } from './oabc-bot-work';
 import { buildOwnerNames, oabcOwnerLists } from './oabc-owner-view';
 import {
   approvedDisplayLabel,
@@ -4687,6 +4687,21 @@ async function handleOabcBotWork(ctx: ApiRouteContext): Promise<void> {
   sendJson(ctx.res, 200, snapshot, { 'cache-control': 'no-store' });
 }
 
+/**
+ * The one bot-work read a phone may make: counts and states only. Bot names go
+ * to a paired device (the owner paired it on this PC) and to the PC itself; any
+ * other remote sign-in gets no names. Nothing a bot wrote leaves through here.
+ */
+async function handlePhoneSummary(ctx: ApiRouteContext): Promise<void> {
+  const showNames = ctx.auth.method === 'device' || (ctx.loopbackDirect && !ctx.isRemote);
+  if (showNames) await registerAllOutboundIdentifiers(ctx);
+  const snapshot = await oabcBotWork(ctx.store, ownerListRunner(ctx), ctx.now).readSnapshot({
+    now: true,
+    ...(showNames ? { displayName: (bot) => ownerVisibleDisplayName(bot.name, bot.id, departmentKey(bot.name)) } : {}),
+  });
+  sendJson(ctx.res, 200, phoneSummary(snapshot, showNames), { 'cache-control': 'no-store' });
+}
+
 /** Shows one waiting chat in the Orca window. It answers nothing and writes no file. */
 async function handleOabcBotWorkOpen(ctx: ApiRouteContext): Promise<void> {
   if (rejectRemoteBotWork(ctx)) return;
@@ -5527,6 +5542,7 @@ export const API_ROUTES: ApiRoute[] = [
   { id: 'autopick-preview', method: 'POST', pattern: /^\/api\/autopick\/preview$/, access: 'auth', loopbackOnly: false, handler: (c) => handleAutopickPreview(c) },
   { id: 'backup-export', method: 'GET', pattern: /^\/api\/backup\/export$/, access: 'auth', loopbackOnly: false, handler: (c) => handleBackupExport(c) },
   { id: 'backup-import', method: 'POST', pattern: /^\/api\/backup\/import$/, access: 'auth', loopbackOnly: false, handler: (c) => handleBackupImport(c) },
+  { id: 'phone-summary', method: 'GET', pattern: /^\/api\/phone-summary$/, access: 'auth', loopbackOnly: false, handler: (c) => handlePhoneSummary(c) },
   { id: 'oabc-snapshot', method: 'GET', pattern: /^\/api\/oabc\/snapshot$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcSnapshot(c) },
   { id: 'oabc-events', method: 'GET', pattern: /^\/api\/oabc\/events$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcEvents(c) },
   { id: 'oabc-bot-work', method: 'GET', pattern: /^\/api\/oabc\/bot-work$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcBotWork(c) },

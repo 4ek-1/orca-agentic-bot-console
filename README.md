@@ -197,15 +197,15 @@ durable transaction journal และรายงาน rollback/`absent` — �
 `DATA_DIR=<folder> node dist/oabc-rules-store.js [--check|--dry-run|--apply|--restore <backupId>]`
 (ค่าเริ่มต้น report-only, sanitized JSON; ยังไม่มี HTTP route หรือ UI) โดย flag ทั้ง 11 ตัวยัง **default OFF**.
 ข้อจำกัดที่เหลือ: native Windows toast delivery ยังไม่ผูก,
-scheduler/notify ring ยังอยู่ในหน่วยความจำ, และ route ทั้งหมด 51 เส้นทาง / `test:all` 53 ไฟล์
+scheduler/notify ring ยังอยู่ในหน่วยความจำ, และ route ทั้งหมด 52 เส้นทาง / `test:all` 53 ไฟล์
 (51 `dist-test` + `tools/oabc-visual-cleanup.test.mjs`). รายละเอียดทั้งหมดอยู่ใน `docs/handbook/known-issues.md`
 และ `docs/handbook/architecture.md`.
 
 ## หน้าใหม่ รุ่นทดลอง (`/next.html`)
 
-เข้าสู่ระบบที่หน้าเดิมก่อน แล้วเปิด `http://127.0.0.1:3000/next.html` บนคอมเครื่องเดียวกัน หน้าหลักบอกเรื่องที่บอทรอคำตอบ
-สถานะบอทตามที่ Orca บอก และโควตาที่ใช้ไป เป็นการอ่านอย่างเดียว ปุ่ม "ไปตอบใน Orca" เปิดแชตใน Orca ให้ตอบที่นั่น
-เมนูอื่นยังใช้หน้าเดิม และหน้าเดิมทำงานเหมือนเดิมทุกอย่าง
+เปิด `http://127.0.0.1:3000/next.html` แล้วเข้าสู่ระบบได้ที่หน้านั้นเลย หน้าหลักบอกเรื่องที่บอทรอคำตอบ สถานะบอท และโควตาที่ใช้ไป
+ปุ่ม "ไปตอบใน Orca" เปิดแชตใน Orca ให้ตอบที่นั่น มีหน้าทีมบอท โปรเจกต์ ประวัติ รายงาน และตั้งค่าครบ
+บนมือถือเห็นชื่อบอท สถานะ และจำนวนเรื่องที่รอ โดยไม่เห็นข้อความของบอท หน้าเดิมยังเป็นหน้าหลักและทำงานเหมือนเดิมทุกอย่าง
 
 ## นโยบาย Swarm ในหน้าตั้งค่าแผนก (P2 chunk 16)
 
