@@ -55,9 +55,11 @@ const makeTeam = (x) => {
     const l = d[ROLE[role]].filter((c) => !skip(c, d)); if (role !== 'w' || !d.autoPick.enabled || !Q.auto[key]) return l[0]; const o = Q.auto[key].order;
     return [...l].sort((a, b) => o.indexOf(tup(ED.rawOf(a))) - o.indexOf(tup(ED.rawOf(b))))[0];
   }
-  function warns(d) {
+  // ผู้ประสานหลักแจกงานอย่างเดียว ไม่เลือกคนทำก็ไม่ผิด เว้นแต่มีแผนกอื่นยืมตัวเลือกของผู้ประสาน
+  const onlyHands = (key, D2) => { const b = nameOf(key)?.bot; return !!b && isMain(b) && !Object.values(D2 || {}).some((e) => e?.coordinatorFallback); };
+  function warns(d, key, D2) {
     const o = [], w = d.workers[0], r = d.reviewers[0];
-    if (!d.workers.length) o.push(tr('ยังไม่ได้เลือกคนทำ')); else if (w.provider === ED.info?.coordinator) o.push(tr('ตัวหลักใช้ค่ายเดียวกับผู้ประสาน โควตาอาจหมดเร็ว'));
+    if (!d.workers.length) { if (!onlyHands(key, D2)) o.push(tr('ยังไม่ได้เลือกคนทำ')); } else if (w.provider === ED.info?.coordinator) o.push(tr('ตัวหลักใช้ค่ายเดียวกับผู้ประสาน โควตาอาจหมดเร็ว'));
     if (d.reviewersEnabled && !d.reviewers.length) o.push(tr('เปิดคนตรวจไว้ แต่ยังไม่ได้เลือกว่าใครตรวจ')); else if (d.reviewersEnabled && w && r.provider === w.provider) o.push(tr('คนตรวจใช้ค่ายเดียวกับคนทำ ควรใช้คนละค่าย'));
     if (d.swarm.enabled && !d.reviewersEnabled) o.push(tr('เปิดทำพร้อมกันหลายตัว แต่ปิดคนตรวจไว้'));
     const old = [...d.workers, ...d.reviewers, ...d.escalation.escalationWorkers].filter(ED.gone).length; if (old) o.push(tr('มี {0} ตัวที่ไม่มีในรายการแล้ว ต้องเปลี่ยนก่อนถึงจะบันทึกได้', old));
@@ -67,7 +69,7 @@ const makeTeam = (x) => {
   // ---------- หน้าแผนก ----------
   const profBar = () => card('', `<div class="row" style="flex-wrap:wrap"><div class="g" style="flex-basis:130px"><p class="m">${tr('โปรไฟล์')}</p>${H3(label() || tr('ยังไม่มี'), 'silk', 100)}</div>${P && inUse(P.id) ? led('use') : V.status.unsaved && V.baseState === 'N' ? led('draft') : ''}</div><div class="row" style="margin-top:8px">${P && !inUse(P.id) ? btn(tr('ใช้อันนี้'), 'use', '', '', busy() ? 'disabled' : '') : ''}${btn(tr('เปลี่ยน'), 'profiles', 'd')}</div>`);
   function deptCard(d, on, i) {
-    const t = teamD(d.key), w = use(d.key, t, 'w'), r = t.reviewersEnabled ? use(d.key, t, 'r') : null, n = warns(t).length, none = (l) => (l.length ? tr('ไม่มีตัวใช้ได้') : tr('ยังไม่ได้เลือก'));
+    const t = teamD(d.key), w = use(d.key, t, 'w'), r = t.reviewersEnabled ? use(d.key, t, 'r') : null, n = warns(t, d.key, P?.departments).length, none = (l) => (l.length ? tr('ไม่มีตัวใช้ได้') : tr('ยังไม่ได้เลือก'));
     return `<a class="chip ${!wide() && i % 2 === 0 ? 'o' : ''}" href="#team-${encodeURIComponent(d.key)}" ${on === d.key ? 'aria-current="true"' : ''}><i class="dot"></i><div class="row" style="padding-right:14px">${B(face(d.bot || d.label), 2.5)}<div class="g">${H3(d.label, 'silk', 60)}${d.bot === d.label ? '' : `<p class="m">${esc(d.bot || tr('ยังไม่ผูกกับบอท'))}</p>`}</div></div><div class="row" style="flex-wrap:wrap;margin-top:7px"><p class="g m" style="flex-basis:150px">${tr('ทำ')} <b>${esc(w ? provName(w.provider) : none(t.workers))}</b><br>${tr('ตรวจ')} <b>${esc(t.reviewersEnabled ? (r ? provName(r.provider) : none(t.reviewers)) : tr('ปิดไว้'))}</b></p>${d.bot ? led(stOf(d.bot)) : ''}</div>${n ? `<div class="row m" style="margin-top:6px">${I('warn', 'silk', 1.5)}<b>${tr('มีเรื่องควรดู {0} ข้อ', n)}</b></div>` : ''}</a>`;
   }
   // สิ่งที่ต้องบอกก่อนแสดงทีม: กำลังอ่าน อ่านไม่ได้ เปิดจากเครื่องอื่น
@@ -96,7 +98,7 @@ const makeTeam = (x) => {
     return `<div class="now ${u ? '' : 'no'}">${I(u ? 'check' : 'stop', '#ffffff', 2.5)}<div class="g"><b>${u ? tr('ตอนนี้จะได้ใช้ {0}', esc(provName(u.provider))) : tr('ตอนนี้ไม่มีตัวไหนใช้ได้')}</b><p>${u ? (l.indexOf(u) === 0 ? tr('ใช้ตัวหลักได้ตามปกติ') : skip(l[0], t) ? tr('ข้ามตัวหลัก เพราะ{0}', skip(l[0], t).t) : auto ? tr('เรียงตามโควตาให้แล้ว ตัวนี้มาก่อน') : '') : tr('เพิ่มตัวสำรองอีกค่าย แล้วงานจะเดินต่อ')}</p></div></div>`;
   }
   function body(d, head) {
-    const key = d.key, t = teamD(key), role = T.role, l = t[ROLE[role]], on = role === 'w' || t.reviewersEnabled, ek = esc(key), dis = locked() ? 'disabled' : '', w = warns(t);
+    const key = d.key, t = teamD(key), role = T.role, l = t[ROLE[role]], on = role === 'w' || t.reviewersEnabled, ek = esc(key), dis = locked() ? 'disabled' : '', w = warns(t, key, P?.departments);
     const asks = d.bot ? (x.work()?.asks || []).filter((a) => a.botName.toLowerCase() === d.bot.toLowerCase()) : [];
     return (asks.length ? card(tr('รอคุณตอบ'), li(asks.map(x.askBox))) : '') + `<fieldset class="bare" ${dis}>` + card(head ? d.label : '', `<div class="tabs" role="tablist">${[['w', tr('คนทำ'), t.workers.length], ['r', tr('คนตรวจ'), t.reviewersEnabled ? t.reviewers.length : tr('ปิด')]].map(([k, n, c]) => `<button type="button" class="btn" role="tab" aria-selected="${role === k}" data-a="role|${k}">${H3(`${n} ${c}`, 'ink')}</button>`).join('')}</div>
     ${role === 'r' ? `<div class="row">${adds(tr('ให้มีคนตรวจงาน'), tr('ตรวจงานทุกชิ้นก่อนส่งให้คุณ'))}${sw(t.reviewersEnabled, `flip|${ek}|rev`, tr('ให้มีคนตรวจงาน'))}</div>` : ''}
@@ -123,8 +125,10 @@ const makeTeam = (x) => {
   // ---------- บอท ----------
   const roster = () => (x.work()?.bots?.length ? x.work().bots : (D.snap?.bots || []).map((b) => ({ id: b.id, name: b.name, status: b.paused ? 'paused' : 'unknown', doing: null }))), depOf = (name) => deps().filter((d) => d.bot && d.bot.toLowerCase() === name.toLowerCase());
   // ใต้ชื่อในรายชื่อบอท: ผู้ประสานหลัก หรือแผนกที่ทำ (ชื่อแผนกที่ซ้ำกับชื่อบอทไม่ต้องบอกอีก)
+  // ชื่อแผนกที่มีชื่อบอทนำหน้าอยู่แล้ว ตัดชื่อบอทออก เพราะอยู่ใต้ชื่อนั้นพอดี
+  const bare = (label, name) => (label.toLowerCase().startsWith(name.toLowerCase()) && !/^[\p{L}\p{N}\p{M}]/u.test(label.slice(name.length)) ? label.slice(name.length).replace(/^[\s·:,-]+/, '') : label);
   const isMain = (name) => name.toLowerCase() === 'friday' && !!ED.info.coordinator;
-  const roleOf = (name) => { const l = depOf(name), other = l.filter((d) => d.label.toLowerCase() !== name.toLowerCase()).map((d) => d.label).join(' · '); return esc([isMain(name) ? tr('ผู้ประสานหลัก แจกงานให้ทุกแผนก') : '', other].filter(Boolean).join(' · ') || (l.length ? tr('มีแผนกของตัวเอง') : tr('ยังไม่มีแผนก'))); };
+  const roleOf = (name) => { const l = depOf(name), other = l.map((d) => { const t = bare(d.label, name); return isMain(name) && t !== d.label ? '' : t; }).filter(Boolean).join(' · '); return esc([isMain(name) ? tr('ผู้ประสานหลัก แจกงานให้ทุกแผนก') : '', other].filter(Boolean).join(' · ') || (l.length ? tr('มีแผนกของตัวเอง') : tr('ยังไม่มีแผนก'))); };
   function bots() {
     x.need('team'); const h = hold(tr('บอท'), '', 'Friday', 'team-bots'); if (h) return h; const L = roster(), A = deps(), t = x.clock(ED.info.syncedAt);
     return lcd(tr('บอท'), L.length ? tr('ใน Orca มี {0} ตัว', L.length) : tr('ยังไม่พบบอท'), 'Friday') + tabs(TABS, 'team-bots') + `<div class="cols"><div>${card(tr('รายชื่อบอท'), (L.length ? li(L.map((b) => `<a class="tap" href="#team-bot-${encodeURIComponent(b.id)}"><span class="face n">${B(face(b.name), 2.5)}</span><span class="g"><b>${esc(b.name)}</b><span class="m" style="display:block">${roleOf(b.name)}</span></span>${led(b.status)}</a>`)) : `<p class="m">${tr('เปิด Orca แล้วกดดึงรายชื่อ')}</p>`) + `<div class="row" style="margin-top:12px">${btn(tr('ดึงจาก Orca'), 'syncDeps', '', 'sync')}</div><p class="m" style="margin-top:8px">${tr('บอทใหม่ใน Orca จะขึ้นเอง{0}{1}', t ? ` ${tr('ดึงล่าสุด {0}', t)}` : '', ED.info.usedCache ? ` ${tr('ครั้งล่าสุดต่อ Orca ไม่ได้ จึงใช้รายชื่อเดิม')}` : '')}</p>`)}</div><div>${card(tr('แผนก'), `<p class="m">${tr('ปิดสวิตช์เพื่อซ่อนจากหน้าทีม')}</p>` + (A.length ? li(A.map((d) => `<div class="row"><div class="g"><b>${esc(d.label)}</b><p class="m">${esc(d.bot || tr('ยังไม่ผูกกับบอท'))} · ${d.source === 'custom' ? tr('เพิ่มเอง') : tr('จาก Orca')}</p></div>${small(tr('แก้ชื่อ'), `depName|${esc(d.key)}`, 'd', tr('แก้ชื่อแผนก {0}', d.label))}${sw(!d.hidden, `depShow|${esc(d.key)}`, tr('แสดงแผนก {0}', d.label))}</div>`)) : '') + `<div class="row" style="margin-top:12px">${btn(tr('เพิ่มแผนกเอง'), 'depAdd', 'd', 'plus')}</div>`, 'o')}</div></div>`;
@@ -245,8 +249,8 @@ const makeTeam = (x) => {
   // ---------- ของที่หน้าหลักยืมไปแสดง ----------
   // ดูจากโปรไฟล์ที่ใช้อยู่จริง ไม่ใช่ฉบับที่เปิดแก้ค้างไว้
   const ready = () => !!(ED.info && ED.names && !ED.remote), live = () => { const v = ED.view(), p = v.selection.known && v.picker.find((e) => e.id === v.selection.activeId); return p?.profile ? { id: p.id, open: v.profileId === p.id, p: ED.profileOf(p.profile) } : null; };
-  const deptsOf = (bot) => (ready() ? shown().filter((d) => d.bot && d.bot.toLowerCase() === bot.toLowerCase() && d.label.toLowerCase() !== bot.toLowerCase()).map((d) => d.label).join(' · ') : '');
-  function look() { if (!ready() || ED.info.optionsError) return []; const a = live(); return a ? shown().flatMap((d) => (a.p.departments[d.key] ? warns(a.p.departments[d.key]) : []).map((text) => ({ key: d.key, label: d.label, text, open: a.open }))) : []; }
+  const deptsOf = (bot) => (ready() ? shown().filter((d) => d.bot && d.bot.toLowerCase() === bot.toLowerCase()).map((d) => bare(d.label, bot)).filter(Boolean).join(' · ') : '');
+  function look() { if (!ready() || ED.info.optionsError) return []; const a = live(); return a ? shown().flatMap((d) => (a.p.departments[d.key] ? warns(a.p.departments[d.key], d.key, a.p.departments) : []).map((text) => ({ key: d.key, label: d.label, text, open: a.open }))) : []; }
   const first = () => { if (!ready() || ED.info.optionsError) return null; const L = ED.view().picker; return L.some((e) => all(ED.profileOf(e.profile)).length) ? null : { depts: shown().length > 0, profile: L.length > 0 }; };
   return { look, first, deptsOf, page: (id) => (id === 'blocked' ? blocked() : id === 'bots' ? bots() : id.startsWith('bot-') ? bot(id.slice(4)) : team(id)), title: tr('ทีมบอท'), ACT, FORM, dialog, dialogClosed, dialogGone(id) { if (T.dlg?.id === id) { T.dlg = null; close(); } }, saveBar, nameOf, depts: () => (ED.info && ED.names && !ED.remote ? shown() : []), active: () => { const v = ED.view(); return ED.info ? v.selection : null; } };
 };
