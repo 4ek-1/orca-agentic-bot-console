@@ -234,5 +234,5 @@ const makeTeam = (x) => {
   }
   const dialogClosed = () => { const d = T.dlg; T.dlg = null; if (d) ED.send({ type: NO[d.operation], dialogId: d.id }); };
   const saveBar = () => { if (ED.info === undefined || ED.remote) return ''; const v = ED.view(); if (!v.status.unsaved) return ''; const b = v.pendingWrite; return `<span>${b ? tr('กำลังส่ง') : tr('แก้ “{0}” ยังไม่บันทึก', esc(ED.thai(v.draft?.name)))}</span>${small(tr('ทิ้ง'), 'drop', 'c')}${small(tr('บันทึก'), 'save')}`; };
-  return { page: (id) => (id === 'blocked' ? blocked() : id === 'bots' ? bots() : id.startsWith('bot-') ? bot(id.slice(4)) : team(id)), title: tr('ทีมบอท'), ACT, FORM, dialog, dialogClosed, dialogGone(id) { if (T.dlg?.id === id) { T.dlg = null; close(); } }, saveBar, nameOf, depts: () => (ED.info && ED.names && !ED.remote ? shown() : []), active: () => { const v = ED.view(); return ED.info ? v.selection : null; } };
+  return { page: (id) => (id === 'blocked' ? blocked() : id === 'bots' ? bots() : id.startsWith('bot-') ? bot(id.slice(4)) : team(id)), title: tr('ทีมบอท'), ACT, FORM, dialog, dialogClosed, dialogGone(id) { if (T.dlg?.id === id) { T.dlg = null; close(); } }, saveBar, nameOf, active: () => { const v = ED.view(); return ED.info ? v.selection : null; } };
 };
