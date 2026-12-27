@@ -581,6 +581,28 @@ export function parseBotList(payload: unknown): DiscoveredBot[] {
   return bots;
 }
 
+/**
+ * Shares one `orca bot list --json` between callers that ask at the same time:
+ * every Orca command starts a process, and on Windows several at once slow each
+ * other down. With `keep`, for the runner of a single request, the answer also
+ * serves the later reads of that request, so they all see the same bots. A
+ * failed read is never kept, and every other command passes through untouched.
+ */
+export function shareBotList(runner: CliRunner, keep = false): CliRunner {
+  let shared: Promise<CliRunResult> | null = null;
+  return (file, args, options) => {
+    if (file !== 'orca' || args.join(' ') !== 'bot list --json') return runner(file, args, options);
+    if (shared) return shared;
+    const current = runner(file, args, options);
+    shared = current;
+    const forget = () => {
+      if (shared === current) shared = null;
+    };
+    current.then(keep ? () => undefined : forget, forget);
+    return current;
+  };
+}
+
 /** Runs `orca bot list --json` and returns the normalized bot list. */
 export async function listBots(runner: CliRunner = defaultCliRunner): Promise<DiscoveredBot[]> {
   const { stdout } = await runner('orca', ['bot', 'list', '--json'], { timeoutMs: CLI_TIMEOUT_MS });

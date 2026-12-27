@@ -18,7 +18,7 @@ import { resolveLocalReadCliRunner, resolveRemoteAccessCliRunner } from './remot
 import { OabcLiveReadService } from './oabc-live-read';
 import { OabcBackupScheduler } from './oabc-backup-schedule';
 import type { BackupSameDiskProbe } from './oabc-backup-folder';
-import type { CliRunner } from './adapters/orca-cli';
+import { shareBotList, type CliRunner } from './adapters/orca-cli';
 import {
   API_ROUTES,
   InvalidJsonError,
@@ -509,7 +509,7 @@ export function createServerV2(store: Store, options: ServerV2Options = {}): Ser
   // live installation. A temporary data dir or a test/dev harness gets a
   // deterministic fake provider instead (see src/remote-access.ts).
   const cliRunner = resolveRemoteAccessCliRunner({ runner: options.cliRunner, dataDir: store.root });
-  const localCliRunner = resolveLocalReadCliRunner(cliRunner);
+  const localCliRunner = shareBotList(resolveLocalReadCliRunner(cliRunner));
   const now = options.now ?? (() => Date.now());
   const delay = options.delayFn ?? options.delay ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const oabcLiveRead = new OabcLiveReadService(store, {
@@ -657,7 +657,7 @@ export function createServerV2(store: Store, options: ServerV2Options = {}): Ser
         isRemote: !loopbackDirect,
         rateLimiter,
         cliRunner,
-        localCliRunner,
+        localCliRunner: shareBotList(localCliRunner, true),
         now,
         listenPort,
         delay,

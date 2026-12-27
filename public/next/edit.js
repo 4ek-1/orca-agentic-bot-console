@@ -86,7 +86,10 @@ const makeEditor = (hook) => {
   }
   // ก้อนที่ไม่ใช่โปรไฟล์ของ /api/state
   function keep(s) { E.info = { options: s.options, optionsError: s.optionsError || '', blocked: list(s.settings?.globalBlocked, ruleOf), coordinator: String(s.settings?.coordinatorProvider || ''), departments: s.departments?.departments || [], config: s.departments?.config || null, syncedAt: s.departments?.syncedAt || null, usedCache: !!s.departments?.usedCache }; }
-  async function reload(f) {
+  // อ่านทีละรอบ: ขอซ้ำระหว่างอ่านอยู่ ให้อ่านอีกครั้งเดียวหลังรอบนี้จบ
+  let loading = 0, again = false, last = Promise.resolve();
+  function reload(f) { loading += 1; last = reloadOnce(f).finally(() => { loading -= 1; if (!loading && again) { again = false; E.load(); } }); }
+  async function reloadOnce(f) {
     const [r, n] = await Promise.all([call(f.path, 'GET'), call('/api/oabc/names', 'GET')]), id = { requestId: f.requestId, targetKey: f.targetKey }, resume = f.purpose === 'resume';
     if (n.ok) E.names = n.body; else if (n.status === 403) E.remote = true; else E.names ??= null;
     const v = r.ok ? R.validateStateRead(r.body) : null; if (r.status === 401) { send({ type: resume ? 'authResumeError' : 'reloadError', ...id, status: 401 }); return hook.lost(); }
@@ -115,7 +118,7 @@ const makeEditor = (hook) => {
 
   return Object.assign(E, {
     send, thai, view: () => R.view(S), message: (id, p) => R.message('th', id, p || {}), say, call, copy, deptOf, profileOf, listIn, pick, rawOf, gone, firstBad, modelId, modelsOf, agentsOf, providers, effortsOf, prov, HIDDEN,
-    load: () => send({ type: R.view(S).auth.lost ? 'authResumeStart' : 'reloadStart' }),
+    load(newer = true) { if (loading) { again ||= newer || R.view(S).auth.lost; return; } send({ type: R.view(S).auth.lost ? 'authResumeStart' : 'reloadStart' }); }, loading: () => loading > 0, loaded: () => last,
     // แก้ฉบับร่าง: ได้โปรไฟล์ที่เติมค่าครบแล้วมาแก้ตรง ๆ
     edit(f) { const p = profileOf(R.view(S).draft); if (!p) return; f(p); for (const k in p.departments) p.departments[k] = deptOf(p.departments[k]); send({ type: 'edit', draft: p }); },
   });

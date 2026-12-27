@@ -1,12 +1,12 @@
 // OABC หน้าใหม่: โปรเจกต์ ประวัติ และรายงาน (อ่านอย่างเดียว)
 const makeProjects = (x) => {
   const { esc, btn, lcd, card, li, warn, empty, D, ED, face, wide, tabs, sheet, pcOnly, wait2, head, clock } = x;
-  const TABS = [['projects', 'โปรเจกต์'], ['projects-hist', 'ประวัติ'], ['projects-rep', 'รายงาน']], F = { q: '', m: '', b: '' };
+  const TABS = [['projects', 'โปรเจกต์'], ['projects-hist', 'ประวัติ'], ['projects-rep', 'รายงาน']], F = { q: '', m: '', b: '', n: 30 };
   const DOWN = { unavailable: ['ต่อ Orca ไม่ได้', 'เปิด Orca บนคอมเครื่องนี้ แล้วกดอ่านใหม่'], unsupported: ['Orca รุ่นนี้ยังบอกไม่ได้', 'อัปเดต Orca แล้วลองอีกครั้ง'] };
   const again = (k) => `<div class="row" style="margin-top:12px">${btn('อ่านใหม่', `listLoad|${k}`, 'd', 'sync')}</div>`;
   // ยังอ่านไม่เสร็จ เปิดจากเครื่องอื่น หรืออ่านไม่ได้
   function hold(d, k) {
-    if (d === undefined) return card('', wait2); if (d?.remote) return card('', pcOnly()); const w = d === null ? ['อ่านไม่ได้', 'โปรแกรม OABC ไม่ตอบ ลองกดอ่านใหม่'] : DOWN[d.state];
+    if (d === undefined) return card('', (k === 'reports' ? '<p class="m" style="margin-bottom:10px">กำลังถามงานจากบอททีละตัว ครั้งแรกใช้เวลาสักครู่</p>' : '') + wait2); if (d?.remote) return card('', pcOnly()); const w = d === null ? ['อ่านไม่ได้', 'โปรแกรม OABC ไม่ตอบ ลองกดอ่านใหม่'] : DOWN[d.state];
     return w ? card('', empty('Monday', w[0], w[1]) + again(k)) : '';
   }
   function list() {
@@ -35,8 +35,8 @@ const makeProjects = (x) => {
   const repBody = (r) => `<p><b>${esc(r.title)}</b></p><p class="m">${esc(r.botName)} · เรื่องที่ ${r.number}${r.closedAt ? ` · เสร็จ ${clock(r.closedAt)}` : ''}</p><div class="ln"></div><p style="white-space:pre-line;overflow-wrap:anywhere">${r.note ? esc(r.note) : '<span class="m">บอทปิดงานโดยไม่ได้เขียนสรุปไว้ ดูรายละเอียดใน Orca</span>'}</p>`;
   function rep() {
     x.need('reports'); const d = D.reports, h = hold(d, 'reports'), A = (h ? [] : d.reports).map((r) => ({ ...r, at: r.closedAt })), bots = [...new Map(A.map((r) => [r.botId, r.botName]))], L = A.filter((r) => fits(r, `${r.title} ${r.note || ''} ${r.botName}`) && (!F.b || r.botId === F.b));
-    return lcd('รายงาน', 'งานที่บอทปิดว่าเสร็จแล้ว', 'paper') + tabs(TABS, 'projects-rep') + (d?.unread?.length && !h ? `<div class="sec">${warn(`อ่านงานของ ${esc(d.unread.join(' '))} ไม่ได้ รายการอาจไม่ครบ`)}</div>` : '') + (h || `<div class="cols">${card('', A.length ? filters(A, bots) + (L.length ? li(L.map((r) => `<button type="button" class="tap" data-a="rep|${r.key}"><span class="face n">${B(face(r.botName), 2.5)}</span><span class="g"><b>${esc(r.title)}</b><span class="m" style="display:block">${esc(r.botName)}${r.closedAt ? ` · ${clock(r.closedAt)}` : ''}</span></span>${I('next')}</button>`)) : empty('find', 'ไม่เจอ', 'ลองเลือกเดือนหรือบอทอื่น')) + (d.truncated ? '<p class="m" style="margin-top:8px">แสดงงานล่าสุดของแต่ละบอท ที่เก่ากว่านี้ดูใน Orca</p>' : '') + again('reports') : empty('paper', 'ยังไม่มีงานที่ปิดแล้ว', 'เมื่อบอทปิดงาน จะขึ้นที่นี่พร้อมสรุปของบอท') + again('reports'))}${wide() && L.length ? card('อันล่าสุด', repBody(L[0]), 'o') : ''}</div>`);
+    return lcd('รายงาน', 'งานที่บอทปิดว่าเสร็จแล้ว', 'paper') + tabs(TABS, 'projects-rep') + (d?.unread?.length && !h ? `<div class="sec">${warn(`อ่านงานของ ${esc(d.unread.join(' '))} ไม่ได้ รายการอาจไม่ครบ`)}</div>` : '') + (h || `<div class="cols">${card('', A.length ? filters(A, bots) + (L.length ? li(L.slice(0, F.n).map((r) => `<button type="button" class="tap" data-a="rep|${r.key}"><span class="face n">${B(face(r.botName), 2.5)}</span><span class="g"><b>${esc(r.title)}</b><span class="m" style="display:block">${esc(r.botName)}${r.closedAt ? ` · ${clock(r.closedAt)}` : ''}</span></span>${I('next')}</button>`)) + (L.length > F.n ? `<div style="margin-top:10px">${btn(`ดูเพิ่ม (เหลือ ${L.length - F.n})`, 'moreRep', 'c')}</div>` : '') : empty('find', 'ไม่เจอ', 'ลองเลือกเดือนหรือบอทอื่น')) + (d.truncated ? '<p class="m" style="margin-top:8px">แสดงงานล่าสุดของแต่ละบอท ที่เก่ากว่านี้ดูใน Orca</p>' : '') + again('reports') : empty('paper', 'ยังไม่มีงานที่ปิดแล้ว', 'เมื่อบอทปิดงาน จะขึ้นที่นี่พร้อมสรุปของบอท') + again('reports'))}${wide() && L.length ? card('อันล่าสุด', repBody(L[0]), 'o') : ''}</div>`);
   }
-  const ACT = { rep(k) { const r = D.reports?.reports?.find((e) => e.key === k); if (r) sheet(() => head('รายงาน') + `<div class="sb"><div>${repBody(r)}</div></div>`); } };
-  return { page: (id) => (id === 'hist' ? hist() : id === 'rep' ? rep() : list()), ACT, filter(k, v) { F[k] = v; } };
+  const ACT = { moreRep() { F.n += 30; x.redraw(); }, rep(k) { const r = D.reports?.reports?.find((e) => e.key === k); if (r) sheet(() => head('รายงาน') + `<div class="sb"><div>${repBody(r)}</div></div>`); } };
+  return { page: (id) => (id === 'hist' ? hist() : id === 'rep' ? rep() : list()), ACT, filter(k, v) { F[k] = v; F.n = 30; } };
 };

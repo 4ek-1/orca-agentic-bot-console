@@ -254,6 +254,7 @@ Gate 0 ตรวจคำขอ loopback ที่มี proxy header ก่อ�
 - `ctx.cliRunner` ใช้กับการเข้าถึงระยะไกล นอกตัวติดตั้งจริงเป็นตัวปลอมเสมอ จึงแตะ Tailscale/Cloudflare ไม่ได้.
 - `ctx.localCliRunner` (`resolveLocalReadCliRunner`) ใช้อ่าน Orca ในเครื่องเท่านั้น: `bot list`, `account list`, `bot item list`, `repo list`.
   รุ่นทดลองจึงเห็นบอทและโควตาจริง ส่วน test/dev harness ยังใช้ตัวปลอม. ห้ามส่งตัวนี้ให้โค้ดการเข้าถึงระยะไกล.
+- `shareBotList` ครอบตัวรันอ่านในเครื่องอีกชั้น: รวมเฉพาะ `bot list --json` ที่ขอพร้อมกันหรือในคำขอเดียวกัน ไม่เก็บข้ามคำขอ ไม่เก็บผลที่ล้มเหลว.
 
 ### 6.2 งานของบอท (`/api/oabc/bot-work`)
 

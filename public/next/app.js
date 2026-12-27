@@ -8,7 +8,7 @@ const wide = () => matchMedia('(min-width:960px)').matches, clamp = (v, a, b) =>
 
 // ---------- ข้อมูล ----------
 // แต่ละก้อนเป็น undefined ตอนยังไม่เคยอ่าน และ null เมื่ออ่านไม่ได้
-const D = { auth: undefined, snap: undefined, work: undefined, quota: undefined, projects: undefined, reports: undefined }, WORK_EVERY = 30000;
+const D = { auth: undefined, snap: undefined, work: undefined, quota: undefined, projects: undefined, reports: undefined }, WORK_EVERY = 60000;
 let workAt = 0, busy = false;
 async function api(path, options) {
   const r = await fetch(path, { credentials: 'same-origin', headers: { accept: 'application/json', ...(options?.body ? { 'content-type': 'application/json' } : {}) }, ...options });
@@ -25,7 +25,7 @@ async function read(name, path) {
 async function lock() { if (!D.auth?.authenticated) return; D.auth = { authenticated: false }; closeFeed(); closeSheet(); ED.send({ type: 'authLost' }); draw(true); }
 // ข้อมูลของทีม โปรเจกต์ และรายงาน อ่านเมื่อเปิดหน้านั้นครั้งแรก
 const asked = {}, LISTS = { projects: '/api/oabc/projects', reports: '/api/oabc/reports' };
-function need(k) { if (asked[k] || !D.auth?.authenticated) return; asked[k] = 1; setTimeout(() => (k === 'team' ? ED.load() : read(k, LISTS[k]))); }
+function need(k) { if (asked[k] || !D.auth?.authenticated) return; asked[k] = 1; setTimeout(() => (k === 'team' ? ED.load(false) : read(k, LISTS[k]))); }
 const readSnap = () => read('snap', '/api/oabc/snapshot'), readQuota = () => read('quota', '/api/quota');
 const readWork = (fresh) => { workAt = Date.now(); return read('work', '/api/oabc/bot-work' + (fresh ? '?fresh=1' : '')); };
 let feed = null;
@@ -37,11 +37,12 @@ function openFeed() {
 async function boot() {
   try { const r = await api('/api/auth-state'); D.auth = r.ok ? r.body : null; } catch { D.auth = null; }
   draw(); if (!D.auth?.authenticated) return;
-  if (asked.team) ED.load();
-  await Promise.all([readSnap(), readQuota(), readWork()]); openFeed();
+  if (asked.team) ED.load(false);
+  // งานของบอทต้องถาม Orca ทีละตัว หน้าทีมจึงให้รายชื่อและโมเดลขึ้นก่อน
+  const first = Promise.all([readSnap(), readQuota()]); if (route() === 'team') await Promise.all([first, ED.loaded()]); await Promise.all([first, readWork()]); openFeed();
 }
 async function reread() { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); if (!D.auth?.authenticated) await boot(); else await Promise.all([readSnap(), readQuota(), readWork(true)]); busy = false; toast(D.work === null || D.work?.state === 'unavailable' ? 'ยังต่อ Orca ไม่ได้' : 'อ่านข้อมูลใหม่แล้ว'); }
-const live = () => !document.hidden && D.auth?.authenticated && !D.work?.remote;
+const live = () => !document.hidden && D.auth?.authenticated && !D.work?.remote && !ED.loading() && !(asked.reports && D.reports === undefined);
 setInterval(() => { if (live() && Date.now() - workAt >= WORK_EVERY) readWork(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D.auth && !D.auth.authenticated) return boot(); if (live() && Date.now() - workAt > 10000) { readWork(); readSnap(); } });
 

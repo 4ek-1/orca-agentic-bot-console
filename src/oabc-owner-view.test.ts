@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import vm from 'node:vm';
-import type { CliRunner } from './adapters/orca-cli';
+import { listBots, shareBotList, type CliRunner } from './adapters/orca-cli';
 import { buildOwnerNames, OabcOwnerListService, parseProjects, parseReports } from './oabc-owner-view';
 import { createServerV2 } from './server-v2';
 import { Store } from './store';
@@ -101,6 +101,30 @@ test('old and closed Orca are told apart, and open tabs share one read', async (
   now += 6_000;
   await service.readProjects();
   assert.equal(calls.length, 2);
+});
+
+test('callers at the same time share one bot list, and a failed read is never kept', async () => {
+  const calls: string[][] = [];
+  const shared = shareBotList(fakeOrca({}, calls));
+  const [one, two] = await Promise.all([listBots(shared), listBots(shared)]);
+  assert.deepEqual([one.length, two.length, calls.length], [2, 2, 1]);
+  await listBots(shared);
+  assert.equal(calls.length, 2, 'a later request reads again');
+  const request = shareBotList(shared, true);
+  await listBots(request);
+  await listBots(request);
+  assert.equal(calls.length, 3, 'one request sees one bot list');
+  await request('orca', ['repo', 'list', '--json']);
+  await request('orca', ['repo', 'list', '--json']);
+  assert.equal(calls.length, 5, 'other commands pass through');
+  let fail = true;
+  const flaky = shareBotList(async (file, args) => {
+    if (fail) throw new Error('timed out');
+    return fakeOrca({})(file, args);
+  }, true);
+  await assert.rejects(listBots(flaky));
+  fail = false;
+  assert.equal((await listBots(flaky)).length, 2);
 });
 
 /** The page's editor adapter, run against a real server without a browser. */
