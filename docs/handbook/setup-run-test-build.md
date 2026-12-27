@@ -189,7 +189,7 @@ npm test
 `oabc-sse-watcher-evidence.test.js`, `oabc-fs-evidence.test.js`, `oabc-browser-evidence.test.js`,
 `oabc-g2-adapter-browser.test.js`, `oabc-activate-race.test.js`, `suite-temp-cleanup.test.js`, `test-child-processes.test.js`,
 `oabc-path-guard.test.js`
-และ `tools/oabc-visual-cleanup.test.mjs` (รวมเป็น 51 ไฟล์)
+และ `tools/oabc-visual-cleanup.test.mjs` (รวมเป็น 52 ไฟล์; ไฟล์ใหม่คือ `oabc-bot-work.test.js`)
 (full run ที่บันทึกไว้ใน `full-run-b2-merge.log`: 1931 tests, 1908 pass, 0 fail, 23 skipped;
 หลัง Part F UI merge บันทึกไว้ใน `full-run-f1-merge.log`: `npm run build`/dist verifier ผ่าน,
 `npm test` ได้ 1942 pass, 1 fail — `dist-test/oabc-foundations.test.js:678` (`withProcessLock`
@@ -542,17 +542,17 @@ OABC stores ด้วย `npm run test:oabc-store`, OABC foundations ด้ว�
   ไม่ได้ ทำให้ตรวจล้มเหลวทันที (fail closed) — รายการคือ
   `adapters/{autopick,departments,orca-cli,quota,remote-access}.js`,
   `{app,migration,oabc-archive-index,oabc-backup-acl,oabc-backup-folder,oabc-backup-notify,oabc-backup-restore,oabc-backup-retention-run,oabc-backup-retention,
-  oabc-backup-schedule,oabc-backup-settings,oabc-backup,oabc-bot-recovery,oabc-bot-write,oabc-feature-flags,oabc-git-guard,oabc-live-read,oabc-locks,oabc-operations,
+  oabc-backup-schedule,oabc-backup-settings,oabc-backup,oabc-bot-recovery,oabc-bot-work,oabc-bot-write,oabc-feature-flags,oabc-git-guard,oabc-live-read,oabc-locks,oabc-operations,
   oabc-path-guard,oabc-rules-conflicts,oabc-rules-render,oabc-rules-skills,oabc-rules-store,oabc-rules-target,oabc-scaffold-apply,
   oabc-scaffold-ignore-git,oabc-secret-approvals,oabc-settings-tools,oabc-store,oabc-write-routes,oabc-write,path-containment,policy,quota-policy,
   rate-limit,remote-access,reset-password-cli,routes,server-v2,server,store,types,unicode-case-fold}.js`
-- `public/` ต้องมี 28 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
-  `components/` เท่านั้น (`app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
+- `public/` ต้องมี 39 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
+  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,kit,logo}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
   `oabc-home-preview.json`,
   `components/{blocked-panel,choice-list,department-card,departments-panel,
-  pairing-modal,profile-editor-state,qr-svg,quota-strip,settings-panel}.js` และ OABC brand/font ชุด
+  pairing-modal,profile-editor-state,qr-svg,quota-strip,render-gate,settings-panel}.js` และ OABC brand/font ชุด
   `assets/brand/OABC-{logo-light,logo-dark,app-icon,splash-light,splash-dark}.{svg,png}`
-  กับ `assets/fonts/{SpaceGrotesk-VariableFont_wght.ttf,SpaceGrotesk-OFL.txt}`).
+  กับ `assets/fonts/{SpaceGrotesk-VariableFont_wght.ttf,SpaceGrotesk-OFL.txt,ChakraPetch-Medium.ttf,ChakraPetch-SemiBold.ttf,ChakraPetch-Bold.ttf,ChakraPetch-OFL.txt}`).
   ตรวจ path แบบ normalized relative path, lstat ทุก entry ซ้ำ, ปฏิเสธ
   symlink/junction/reparse/non-regular/อ่านไม่ได้ และสแกนเนื้อหา JS/HTML/JSON/CSS/SVG
   ทุกไฟล์ด้วย forbidden pattern เดียวกับ `dist/`

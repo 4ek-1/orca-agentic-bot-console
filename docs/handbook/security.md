@@ -249,6 +249,14 @@ Gate 0 ตรวจคำขอ loopback ที่มี proxy header ก่อ�
 - การเปลี่ยน `tailscaleServe.url` ผ่าน `POST /api/settings` ต้องยืนยันรหัสผ่านเจ้าของเครื่องทุกครั้ง
   แม้ `remoteAccess.mode` เป็น `off` และคงเป็น `off`.
 
+### 6.2 งานของบอท (`/api/oabc/bot-work`)
+
+- ชื่อเรื่องและคำถามเป็นข้อความอิสระที่บอทเขียน จึงส่งให้เฉพาะเจ้าของที่ล็อกอินบน PC (direct loopback)
+  มือถือและ proxy ได้ `403 PC_ONLY_ACTION`; ตอบ `no-store`, ไม่เก็บลงดิสก์ ไม่ลง log.
+- ข้อความถูกจำกัดความยาวและตัด control/bidi character; หน้าเว็บต้องผ่าน `esc()` หรือวาดเป็นพิกเซล ห้ามใส่เป็น HTML.
+- raw bot id และ chat id ไม่ออกจากเซิร์ฟเวอร์ `open` รับเฉพาะ key จากการอ่านล่าสุด และ chat id ที่ขึ้นต้นเหมือน flag ถูกทิ้ง.
+- OABC ไม่ส่งคำตอบแทนเจ้าของ: Orca รับคำตอบในแอปของ Orca เท่านั้น. ห้ามเพิ่มทางลัดเพื่อตอบแทน.
+
 ## 7. Backup
 
 - export ตัด `passwordHash`, `passwordSalt`, `sessions.json`, `devices.json`, `pending-pairing.json` และ `security-audit.jsonl` ออกเสมอ

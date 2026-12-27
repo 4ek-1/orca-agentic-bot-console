@@ -150,6 +150,19 @@ test('splash and social preview use the approved themed backdrops', () => {
   }
 });
 
+test('Chakra Petch font bytes and SIL OFL notice are unchanged and documented', () => {
+  const fonts = path.join(projectRoot, 'public/assets/fonts');
+  for (const [file, digest] of [
+    ['ChakraPetch-Medium.ttf', 'd480f4f97405fac3600652e2e14fd0b14339031c0af4da11582994878f04d919'],
+    ['ChakraPetch-SemiBold.ttf', '45264de3204ddbd5fb3e14a2402acd5c630d16650ae5fc221d2c52da46a6734b'],
+    ['ChakraPetch-Bold.ttf', '65fbf76d95651697275e19db4d717c0e95a789ddd3476478b05292104db278a0'],
+  ]) assert.equal(sha256(path.join(fonts, file)), digest, file);
+  const license = fs.readFileSync(path.join(fonts, 'ChakraPetch-OFL.txt'), 'utf8');
+  assert.match(license, /Copyright 2018 The Chakra Petch Project Authors/);
+  const notice = fs.readFileSync(path.join(projectRoot, 'THIRD_PARTY_NOTICES.txt'), 'utf8').replaceAll('\r\n', '\n');
+  assert.ok(notice.includes(license.replaceAll('\r\n', '\n').trim()), 'the notice carries the full licence text');
+});
+
 test('Space Grotesk font bytes and SIL OFL notice are unchanged and documented', () => {
   const font = path.join(projectRoot, 'public/assets/fonts/SpaceGrotesk-VariableFont_wght.ttf');
   const buffer = fs.readFileSync(font);

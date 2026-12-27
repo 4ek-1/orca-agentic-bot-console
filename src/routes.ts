@@ -77,6 +77,7 @@ import {
 } from './adapters/remote-access';
 import { reorderByQuota } from './adapters/autopick';
 import type { OabcLiveReadService } from './oabc-live-read';
+import { oabcBotWork } from './oabc-bot-work';
 import {
   approvedDisplayLabel,
   botDisplayName,
@@ -4652,6 +4653,46 @@ async function handleOabcSnapshot(ctx: ApiRouteContext): Promise<void> {
   sendJson(ctx.res, 200, snapshot, { 'cache-control': 'no-store' });
 }
 
+/** Owner-PC guard shared by the bot-work routes (they are also loopbackOnly). */
+function rejectRemoteBotWork(ctx: ApiRouteContext): boolean {
+  if (ctx.loopbackDirect && !ctx.isRemote) return false;
+  sendJson(ctx.res, 403, {
+    error: 'OABC live reads are available only on the owner PC (direct loopback)',
+    code: 'PC_ONLY_ACTION',
+  });
+  return true;
+}
+
+/**
+ * What every bot is doing and what it asks its owner. The titles and questions
+ * are the bot's own words, so they are returned only to the signed-in owner on
+ * the PC, are never stored, and carry `no-store`.
+ */
+async function handleOabcBotWork(ctx: ApiRouteContext): Promise<void> {
+  if (rejectRemoteBotWork(ctx)) return;
+  await registerAllOutboundIdentifiers(ctx);
+  const snapshot = await oabcBotWork(ctx.store, ctx.cliRunner, ctx.now).readSnapshot({
+    fresh: ctx.url.searchParams.get('fresh') === '1',
+    displayName: (bot) => ownerVisibleDisplayName(bot.name, bot.id, departmentKey(bot.name)),
+  });
+  sendJson(ctx.res, 200, snapshot, { 'cache-control': 'no-store' });
+}
+
+/** Shows one waiting chat in the Orca window. It answers nothing and writes no file. */
+async function handleOabcBotWorkOpen(ctx: ApiRouteContext): Promise<void> {
+  if (rejectRemoteBotWork(ctx)) return;
+  const body = asRecord(await readJsonBody(ctx.req, AUTH_BODY_LIMIT));
+  const key = stringValue(body?.key, 64);
+  if (!/^ask_[a-f0-9]{16}$/.test(key)) {
+    sendJson(ctx.res, 400, { ok: false, error: 'ข้อมูลที่ส่งมาไม่ถูกต้อง', code: 'INVALID_INPUT' });
+    return;
+  }
+  const outcome = await oabcBotWork(ctx.store, ctx.cliRunner, ctx.now).openChat(key);
+  if (outcome === 'opened') sendJson(ctx.res, 200, { ok: true });
+  else if (outcome === 'not-found') sendJson(ctx.res, 404, { ok: false, error: 'ไม่พบเรื่องนี้แล้ว', code: 'NOT_FOUND' });
+  else sendJson(ctx.res, 502, { ok: false, error: 'เปิดแชตใน Orca ไม่ได้', code: 'ORCA_UNAVAILABLE' });
+}
+
 /**
  * Authenticated Server-Sent Events feed. Emits `snapshot-changed` with the
  * monotonic revision whenever DATA_DIR changes, plus comment heartbeats. The
@@ -5418,6 +5459,8 @@ export const API_ROUTES: ApiRoute[] = [
   { id: 'backup-import', method: 'POST', pattern: /^\/api\/backup\/import$/, access: 'auth', loopbackOnly: false, handler: (c) => handleBackupImport(c) },
   { id: 'oabc-snapshot', method: 'GET', pattern: /^\/api\/oabc\/snapshot$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcSnapshot(c) },
   { id: 'oabc-events', method: 'GET', pattern: /^\/api\/oabc\/events$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcEvents(c) },
+  { id: 'oabc-bot-work', method: 'GET', pattern: /^\/api\/oabc\/bot-work$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcBotWork(c) },
+  { id: 'oabc-bot-work-open', method: 'POST', pattern: /^\/api\/oabc\/bot-work\/open$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcBotWorkOpen(c) },
   { id: 'oabc-owner-reauth', method: 'POST', pattern: /^\/api\/oabc\/owner-reauth$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcOwnerReauth(c) },
   oabcWriteRoute('oabc-write-preview', 'POST', /^\/api\/oabc\/write\/preview$/, handleOabcWritePreview),
   oabcWriteRoute('oabc-write-confirm', 'POST', /^\/api\/oabc\/write\/confirm$/, handleOabcWriteConfirm),

@@ -1527,3 +1527,11 @@ feature flags (`src/oabc-feature-flags.ts`) remain default OFF.
   + `oabc-list-notify-routes` pass 19 tests. The historical `full-run-f1-merge.log` load/timing flake in
   `oabc-foundations.test.js` (`withProcessLock` release contention, full run 1942 pass/1 fail,
   standalone 61/61) is unchanged background, not a regression from this wiring.
+
+## หน้าใหม่ รอบ 1 (`/next.html`)
+
+- เป็นรุ่นทดลองบน branch แยก หน้าเดิมยังเป็นหน้าหลักและไม่มีลิงก์มาหน้าใหม่ ภาษาไทยอย่างเดียว ยังไม่มี EN.
+- ใช้ `orca bot item list` ซึ่ง Orca ซ่อนไว้จาก help จึงอาจเปลี่ยนได้: Orca ที่ไม่รู้จักคำสั่งขึ้น `unsupported` และหน้าเว็บบอกให้ดูใน Orca.
+  รูปข้อมูลอ้างจากซอร์สสาธารณะของ Orca 1.4.214 **ยังไม่ได้ลองกับ Orca จริงบน Windows**.
+- หน้าจอตรวจใน Chromium บน Linux ด้วยข้อมูลสมมติเท่านั้น ยังไม่ได้ตรวจใน WebView2, Safari, Firefox หรือมือถือจริง.
+- ยังไม่ย้าย: ทีมบอท โปรเจกต์ (รอบ 2), ตั้งค่า/เข้าสู่ระบบ/มือถือ (รอบ 3), สลับเป็นหน้าหลัก (รอบ 4). มือถือเห็นโควตาแต่ไม่เห็นงานของบอท.

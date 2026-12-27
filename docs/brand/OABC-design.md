@@ -87,6 +87,7 @@ unchanged.
 | GitHub social preview | `docs/brand/github-social-preview.png` | 1280 × 640, dark logo on Deep Ink |
 | Space Grotesk variable font | `public/assets/fonts/SpaceGrotesk-VariableFont_wght.ttf` | Google Fonts `ofl/spacegrotesk` |
 | Font licence | `public/assets/fonts/SpaceGrotesk-OFL.txt` | SIL OFL 1.1 |
+| Chakra Petch 500/600/700 (new page only) | `public/assets/fonts/ChakraPetch-{Medium,SemiBold,Bold}.ttf`, `ChakraPetch-OFL.txt` | Google Fonts `ofl/chakrapetch`, SIL OFL 1.1 |
 
 Font provenance: Google Fonts repository path `ofl/spacegrotesk`, file
 `SpaceGrotesk[wght].ttf` (variable weight 300–700), last upstream change

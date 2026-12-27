@@ -133,6 +133,7 @@
     REMOTE_MODE_APPLY_FAILED: { en: 'The remote access mode could not be changed.', th: 'สลับโหมดการเข้าถึงระยะไกลไม่สำเร็จ' },
     REMOTE_BULK_LOGOUT_FORBIDDEN: { en: 'Signing out every session is only available on the main PC.', th: 'การออกจากระบบทุกเซสชันทำได้เฉพาะบนเครื่องคอมหลักเท่านั้น' },
     PC_ONLY_ACTION: { en: 'This action is only available on the main PC.', th: 'คำสั่งนี้ทำได้เฉพาะบนเครื่องคอมหลักเท่านั้น' },
+    ORCA_UNAVAILABLE: { en: 'Orca did not answer. Open Orca and try again.', th: 'ต่อ Orca ไม่ได้ เปิด Orca แล้วลองใหม่' },
     PC_ONLY_SETTINGS: { en: 'Remote access, server and desktop settings can only be changed on the main PC.', th: 'แก้ไขการตั้งค่าระยะไกล เซิร์ฟเวอร์ หรือโปรแกรมได้เฉพาะบนเครื่องคอมหลักเท่านั้น' },
     PROFILE_NOT_FOUND: { en: 'That profile was not found.', th: 'ไม่พบโปรไฟล์' },
     INVALID_SETTINGS: { en: 'The settings are invalid.', th: 'การตั้งค่าไม่ถูกต้อง' },

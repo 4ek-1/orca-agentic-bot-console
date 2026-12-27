@@ -8,7 +8,8 @@ This file applies to every person or AI agent (Claude, Codex, OpenCode, Cursor, 
    topic under `docs/handbook/` (architecture, security, setup-run-test-build, release,
    changing-features, known-issues).
 2. [`.agents/skills/orca-console/SKILL.md`](.agents/skills/orca-console/SKILL.md) — the short AI skill for this repo.
-3. The actual files you are going to touch. `docs/design/` is background only; if the code and the design
+3. [`memory/index.md`](memory/index.md) — where the work stands. Before you stop, add one entry to `memory/log.md` and correct the index. This repository is public: no names, addresses, chat text, keys, private links or local paths in it.
+4. The actual files you are going to touch. `docs/design/` is background only; if the code and the design
    disagree, follow the code and list the difference in the handbook.
 
 ## Mandatory documentation update rule

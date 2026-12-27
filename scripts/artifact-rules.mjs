@@ -29,6 +29,7 @@ export const DIST_FILES = [
   'oabc-backup-settings.js',
   'oabc-backup.js',
   'oabc-bot-recovery.js',
+  'oabc-bot-work.js',
   'oabc-bot-write.js',
   'oabc-feature-flags.js',
   'oabc-git-guard.js',
@@ -63,7 +64,7 @@ export const DIST_FILES = [
 ];
 
 /** Every directory that may exist below the public root. */
-export const PUBLIC_DIRECTORIES = ['assets', 'assets/brand', 'assets/fonts', 'components'];
+export const PUBLIC_DIRECTORIES = ['assets', 'assets/brand', 'assets/fonts', 'components', 'next'];
 
 /** Approved OABC brand assets shipped below public/assets. */
 export const BRAND_ASSET_FILES = [
@@ -77,6 +78,10 @@ export const BRAND_ASSET_FILES = [
   'assets/brand/OABC-splash-dark.svg',
   'assets/brand/OABC-splash-light.png',
   'assets/brand/OABC-splash-light.svg',
+  'assets/fonts/ChakraPetch-Bold.ttf',
+  'assets/fonts/ChakraPetch-Medium.ttf',
+  'assets/fonts/ChakraPetch-OFL.txt',
+  'assets/fonts/ChakraPetch-SemiBold.ttf',
   'assets/fonts/SpaceGrotesk-OFL.txt',
   'assets/fonts/SpaceGrotesk-VariableFont_wght.ttf',
 ];
@@ -118,6 +123,12 @@ export const PUBLIC_FILES = [
   'components/settings-panel.js',
   'favicon.ico',
   'index.html',
+  'next.html',
+  'next/app.js',
+  'next/art.js',
+  'next/kit.js',
+  'next/logo.js',
+  'next/style.css',
   'oabc-home-preview.json',
   'oabc.css',
   'oabc.js',

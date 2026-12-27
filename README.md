@@ -197,9 +197,15 @@ durable transaction journal และรายงาน rollback/`absent` — �
 `DATA_DIR=<folder> node dist/oabc-rules-store.js [--check|--dry-run|--apply|--restore <backupId>]`
 (ค่าเริ่มต้น report-only, sanitized JSON; ยังไม่มี HTTP route หรือ UI) โดย flag ทั้ง 11 ตัวยัง **default OFF**.
 ข้อจำกัดที่เหลือ: native Windows toast delivery ยังไม่ผูก,
-scheduler/notify ring ยังอยู่ในหน่วยความจำ, และ route ทั้งหมด 46 เส้นทาง / `test:all` 51 ไฟล์
-(50 `dist-test` + `tools/oabc-visual-cleanup.test.mjs`). รายละเอียดทั้งหมดอยู่ใน `docs/handbook/known-issues.md`
+scheduler/notify ring ยังอยู่ในหน่วยความจำ, และ route ทั้งหมด 48 เส้นทาง / `test:all` 52 ไฟล์
+(51 `dist-test` + `tools/oabc-visual-cleanup.test.mjs`). รายละเอียดทั้งหมดอยู่ใน `docs/handbook/known-issues.md`
 และ `docs/handbook/architecture.md`.
+
+## หน้าใหม่ รุ่นทดลอง (`/next.html`)
+
+เข้าสู่ระบบที่หน้าเดิมก่อน แล้วเปิด `http://127.0.0.1:3000/next.html` บนคอมเครื่องเดียวกัน หน้าหลักบอกเรื่องที่บอทรอคำตอบ
+สถานะบอทตามที่ Orca บอก และโควตาที่ใช้ไป เป็นการอ่านอย่างเดียว ปุ่ม "ไปตอบใน Orca" เปิดแชตใน Orca ให้ตอบที่นั่น
+เมนูอื่นยังใช้หน้าเดิม และหน้าเดิมทำงานเหมือนเดิมทุกอย่าง
 
 ## นโยบาย Swarm ในหน้าตั้งค่าแผนก (P2 chunk 16)
 

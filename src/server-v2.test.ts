@@ -9129,6 +9129,22 @@ function routeFixtures(profileId: string): Record<string, RouteFixture> {
       },
       validateError: errorShape(),
     },
+    'oabc-bot-work': {
+      method: 'GET', pathname: '/api/oabc/bot-work',
+      validateOk: (parsed, where) => {
+        assertExactKeys(parsed, where, ['schemaVersion', 'observedAt', 'state', 'bots', 'asks', 'truncated']);
+        assert.equal(parsed.schemaVersion, 1, `${where}.schemaVersion must be 1`);
+        assert.ok(['ready', 'partial', 'unsupported', 'unavailable'].includes(parsed.state), `${where}.state`);
+        assert.ok(Array.isArray(parsed.asks), `${where}.asks must be an array`);
+        for (const bot of parsed.bots) assertExactKeys(bot, `${where}.bots[]`, ['id', 'name', 'status', 'doing', 'counts']);
+      },
+      validateError: errorShape(),
+    },
+    'oabc-bot-work-open': {
+      method: 'POST', pathname: '/api/oabc/bot-work/open', body: { key: 'ask_0000000000000000' }, expectNotFound: true,
+      validateOk: (parsed, where) => assertExactKeys(parsed, where, ['ok']),
+      validateError: errorShape(['ok']),
+    },
     'oabc-write-preview': oabcWriteDisabledFixture('POST', '/api/oabc/write/preview', {
       kind: 'rules', localBotId: LEAK.botId,
     }),
@@ -11693,12 +11709,12 @@ test('M-1: OABC live snapshot and SSE are direct-loopback only and revocation cl
   const base = await start(store, { remote: 'tailscale-funnel' });
   const desktop = await setupPassword(base);
   const phone = await pairPhone(base, desktop, 'M1 phone');
-  for (const id of ['oabc-snapshot', 'oabc-events']) {
+  for (const id of ['oabc-snapshot', 'oabc-bot-work', 'oabc-bot-work-open', 'oabc-events']) {
     const route = API_ROUTES.find((entry) => entry.id === id);
     assert.ok(route, id);
     assert.equal(route.loopbackOnly, true, `${id} must be loopbackOnly`);
   }
-  for (const pathname of ['/api/oabc/snapshot', '/api/oabc/events']) {
+  for (const pathname of ['/api/oabc/snapshot', '/api/oabc/bot-work', '/api/oabc/events']) {
     const remote = await fetch(`${base}${pathname}`, {
       headers: { ...proxyHeaders, authorization: `Bearer ${phone}` },
     });
