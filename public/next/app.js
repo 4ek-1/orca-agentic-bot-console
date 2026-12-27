@@ -41,7 +41,7 @@ setInterval(() => { if (live() && Date.now() - workAt >= WORK_EVERY) readWork();
 document.addEventListener('visibilitychange', () => { if (live() && Date.now() - workAt > 10000) { readWork(); readSnap(); } });
 
 // ---------- คำและสถานะ ----------
-const LED = { ready: ['#f7f3ea', '#25292f', 'check', 'พร้อมใช้'], stop: ['#b54c42', '#ffffff', 'stop', 'หยุดพัก'], reserve: ['#e3a26c', '#25292f', 'shield', 'กันไว้ให้ผู้ประสาน'], high: ['#f3cda8', '#25292f', 'up2', 'ใช้ไปเยอะ'], unreadable: ['#c9c3b4', '#25292f', 'ask', 'อ่านไม่ได้'], mismatch: ['#f3cda8', '#25292f', 'warn', 'บัญชีไม่ตรง'],
+const LED = { ready: ['#f7f3ea', '#25292f', 'check', 'พร้อมใช้'], stop: ['#b54c42', '#ffffff', 'stop', 'หยุดพัก'], reserve: ['#e3a26c', '#25292f', 'shield', 'กันไว้ให้ผู้ประสาน'], high: ['#f3cda8', '#25292f', 'up2', 'ใช้ไปเยอะ'], unreadable: ['#c9c3b4', '#25292f', 'ask', 'อ่านไม่ได้'], unsure: ['#c9c3b4', '#25292f', 'ask', 'รอยืนยัน'], mismatch: ['#f3cda8', '#25292f', 'warn', 'บัญชีไม่ตรง'],
   'needs-you': ['#e3a26c', '#25292f', 'bell', 'รอคุณตอบ'], 'in-progress': ['#416f97', '#ffffff', 'play', 'กำลังทำงาน'], waiting: ['#a9cbe0', '#25292f', 'pause', 'รอเรื่องอื่นอยู่'], idle: ['#f7f3ea', '#25292f', 'check', 'ว่าง'], paused: ['#c9c3b4', '#25292f', 'pause', 'พักไว้'], unknown: ['#c9c3b4', '#25292f', 'ask', 'ไม่ทราบสถานะ'], use: ['#416f97', '#ffffff', 'check', 'ใช้อยู่'] };
 const led = (k) => { const [c, t, i, n] = LED[k] || LED.unknown; return `<span class="led" style="--c:${c};--t:${t}">${I(i, t, 1.5)}${n}</span>`; };
 const DAY = { hour: '2-digit', minute: '2-digit', hour12: false };
@@ -68,12 +68,13 @@ function askBox(a) {
 }
 const botRow = (b) => `<div class="tap"><span class="face n">${B(face(b.name), 2.5)}</span><span class="g"><b>${esc(b.name)}</b>${b.doing ? `<span class="m" style="display:block">${esc(b.doing)}</span>` : ''}</span>${led(b.status)}</div>`;
 const PROV = { claude: 'Claude', codex: 'Codex', opencodeGo: 'OpenCode Go', antigravity: 'Antigravity' }, POOL = { pool_851e43bd: 'AG Gemini', pool_eeda9c8d: 'AG Claude/GPT' };
-const unitName = (u) => POOL[u.pool] || PROV[u.provider] || 'ค่ายอื่น', RANK = ['stop', 'mismatch', 'reserve', 'high', 'unreadable', 'ready'], unitState = (u) => u.accountMismatch ? 'mismatch' : u.status;
+const unitName = (u) => POOL[u.pool] || PROV[u.provider] || 'ค่ายอื่น', RANK = ['stop', 'mismatch', 'reserve', 'high', 'unreadable', 'ready', 'unsure'], // ใช้ไป 0% แต่ไม่มีเวลาเริ่มรอบใหม่: เซิร์ฟเวอร์ถือว่ายังไม่รู้ จึงบอกว่ารอยืนยัน ไม่ใช่อ่านไม่ได้
+  noReset = (u) => u.status === 'unreadable' && !u.error && [u.fiveHour, u.weekly, u.monthly].some((w) => w?.usedPercent === 0 && !w.resetsAt), unitState = (u) => u.accountMismatch ? 'mismatch' : noReset(u) ? 'unsure' : u.status;
 function quotaBox(u, stop) {
   const s = unitState(u), c = { stop: '#b54c42', reserve: '#e3a26c', high: '#e3a26c', mismatch: '#e3a26c' }[s] || '#416f97', W = [['5 ชม.', u.fiveHour, stop?.fiveHour], ['สัปดาห์', u.weekly, stop?.weekly], ['เดือน', u.monthly, stop?.monthly]].filter((w) => typeof w[1]?.usedPercent === 'number');
   const bar = ([n, w, st]) => { const v = Math.round(w.usedPercent), lim = typeof st === 'number' ? st : 101; return `<div class="row"><small>${n}</small><span class="meter" role="img" aria-label="${n} ใช้ไป ${v}%${lim <= 100 ? ` หยุดที่ ${lim}%` : ''}" style="--c:${c}">${[...Array(20)].map((_, i) => `<i class="${i < (v > 0 ? Math.max(1, Math.round(v / 5)) : 0) ? 'f' : ''} ${i === Math.round(lim / 5) ? 'l' : ''}"></i>`).join('')}</span><b>${v}%</b></div>`; };
   const over = W.find(([, w, st]) => typeof st === 'number' && w.usedPercent >= st) || W[0], back = clock(over?.[1]?.resetsAt);
-  const note = s === 'stop' ? (back ? `รอบใหม่เริ่ม ${back}` : 'รอรอบใหม่') : s === 'mismatch' ? 'ตัวเลขนี้มาจากอีกบัญชี ตรวจบัญชีใน Orca' : s === 'reserve' ? 'คนทำและคนตรวจใช้ไม่ได้ ผู้ประสานยังใช้ต่อได้' : '';
+  const note = s === 'stop' ? (back ? `รอบใหม่เริ่ม ${back}` : 'รอรอบใหม่') : s === 'mismatch' ? 'ตัวเลขนี้มาจากอีกบัญชี ตรวจบัญชีใน Orca' : s === 'unsure' ? 'ได้เลข 0% แต่ไม่มีเวลาเริ่มรอบใหม่ ระบบจึงยังไม่นับว่าพร้อมใช้' : s === 'reserve' ? 'คนทำและคนตรวจใช้ไม่ได้ ผู้ประสานยังใช้ต่อได้' : '';
   return `<div class="q ${s === 'stop' ? 'bad' : ''}"><div class="row" style="flex-wrap:wrap"><div class="g">${H3(unitName(u), 'silk', 90)}</div>${led(s)}</div>${W.map(bar).join('')}${note ? `<p class="m">${note}</p>` : ''}</div>`;
 }
 const NOTE = { 'project-bindings-corrupt': 'ไฟล์โปรเจกต์อ่านไม่ได้ แอปยังไม่ได้แตะไฟล์นั้น', 'quota-policy-corrupt': 'ไฟล์เกณฑ์โควตาอ่านไม่ได้ แอปยังไม่ได้แตะไฟล์นั้น' };
