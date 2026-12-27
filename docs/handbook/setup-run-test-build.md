@@ -547,8 +547,8 @@ OABC stores ด้วย `npm run test:oabc-store`, OABC foundations ด้ว�
   oabc-path-guard,oabc-rules-conflicts,oabc-rules-render,oabc-rules-skills,oabc-rules-store,oabc-rules-target,oabc-scaffold-apply,
   oabc-scaffold-ignore-git,oabc-secret-approvals,oabc-settings-tools,oabc-store,oabc-write-routes,oabc-write,path-containment,policy,quota-policy,
   rate-limit,remote-access,reset-password-cli,routes,server-v2,server,store,types,unicode-case-fold}.js`
-- `public/` ต้องมี 45 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
-  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,door,edit,kit,lang,logo,projects,settings,team}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
+- `public/` ต้องมี 46 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
+  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,door,edit,find,kit,lang,logo,projects,settings,team}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
   `oabc-home-preview.json`,
   `components/{blocked-panel,choice-list,department-card,departments-panel,
   pairing-modal,profile-editor-state,qr-svg,quota-strip,render-gate,settings-panel}.js` และ OABC brand/font ชุด

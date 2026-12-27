@@ -264,7 +264,7 @@ test('the new page loads only its own files', async () => {
   assert.ok(sources.includes('/next/app.js') && sources.includes('/next/style.css'));
   for (const source of sources) assert.match(source, /^(\/(next|assets)\/|\/components\/(?:profile-editor-state|qr-svg)\.js$|\/favicon\.ico$|#)/, source);
   assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/, 'the CSP blocks inline script');
-  for (const file of ['app.js', 'art.js', 'door.js', 'edit.js', 'kit.js', 'lang.js', 'logo.js', 'projects.js', 'settings.js', 'style.css', 'team.js']) {
+  for (const file of ['app.js', 'art.js', 'door.js', 'edit.js', 'find.js', 'kit.js', 'lang.js', 'logo.js', 'projects.js', 'settings.js', 'style.css', 'team.js']) {
     assert.doesNotMatch(await readFile(`public/next/${file}`, 'utf8'), /https?:\/\/(?!www\.w3\.org\/)/, `${file} calls nothing outside`);
   }
   const old = await readFile('public/index.html', 'utf8');
@@ -296,12 +296,12 @@ test('every Thai text on the new page has an English one with the same values', 
     assert.doesNotMatch(text, /[\u0e00-\u0e7f]/, thai);
     assert.deepEqual(values(text), values(thai), thai);
   }
-  for (const file of ['app.js', 'door.js', 'edit.js', 'projects.js', 'settings.js', 'team.js']) {
+  for (const file of ['app.js', 'door.js', 'edit.js', 'find.js', 'projects.js', 'settings.js', 'team.js']) {
     const source = await readFile(`public/next/${file}`, 'utf8');
-    const keys = [...source.matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)].map((match) => match[1].replace(/\\n/g, '\n').replace(/\\(.)/g, '$1'));
+    const keys = [...source.matchAll(/\btr(?:\.all)?\('((?:[^'\\]|\\.)*)'/g)].map((match) => match[1].replace(/\\n/g, '\n').replace(/\\(.)/g, '$1'));
     for (const key of keys) assert.ok(english.has(key), `${file}: ${key}`);
     // Thai outside tr('...') would stay Thai on the English page. Comments, the server's own words and a font probe are fine.
-    const rest = source.replace(/\btr\('(?:[^'\\]|\\.)*'/g, '').replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, '')
+    const rest = source.replace(/\btr(?:\.all)?\('(?:[^'\\]|\\.)*'/g, '').replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, '')
       .replace(/\.includes\('[^']*'\)/g, '').replace(/\/\[ก-๙\]\//g, '').replace("'กA'", '');
     assert.doesNotMatch(rest, /[\u0e00-\u0e7f]/, file);
   }

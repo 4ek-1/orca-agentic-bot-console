@@ -1,5 +1,5 @@
 // OABC หน้าใหม่ รอบ 3: ทุกเมนูใช้ข้อมูลจริง เปิดจากมือถือที่จับคู่ได้แบบดูอย่างเดียว
-// ไฟล์นี้คือโครงหน้า ข้อมูล และหน้าหลัก ส่วน edit.js ต่อกับตัวแก้โปรไฟล์ team.js projects.js settings.js คือหน้าของเมนูนั้น และ door.js คือหน้าเข้าสู่ระบบ
+// ไฟล์นี้คือโครงหน้า ข้อมูล และหน้าหลัก ส่วน edit.js ต่อกับตัวแก้โปรไฟล์ team.js projects.js settings.js คือหน้าของเมนูนั้น door.js คือหน้าเข้าสู่ระบบ และ find.js คือช่องค้นหา
 // ข้อมูลมาจาก API บนเครื่องนี้เท่านั้น ข้อความทุกชิ้นที่มาจากบอทต้องผ่าน esc() หรือวาดเป็นพิกเซล ห้ามใส่เป็น HTML ตรง ๆ
 {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -140,7 +140,9 @@ const waitN = () => (far() ? D.phone?.waiting || 0 : asks().length);
 const navHtml = (r) => { const n = waitN(); return NAV.map(([h, t, ic]) => { const on = r === h; return `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${I(ic, on ? 'ink' : 'white', 2)}<span>${t}</span>${h === 'home' && n ? `<span class="n" aria-label="${tr('รอ {0} เรื่อง', n)}">${n}</span>` : ''}</a>`; }).join(''); };
 // วาดเมนูล่างใหม่เฉพาะเมื่อเปลี่ยนจริง ไม่งั้นการแตะที่คาบเกี่ยวกับการวาดจะหาย
 let tabKey = ''; const fillTabs = (r) => { const k = [r, NAV.length, waitN(), pal.pcb, document.fonts.status].join(); if (k !== tabKey) { tabKey = k; fill($('#tabs'), navHtml(r)); } };
-const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหลัก')}">${MARK(1.25)}</a>`;
+const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหลัก')}">${MARK(1.25)}</a>${FIND.html()}`;
+// หัวจอวาดใหม่เฉพาะเมื่อสีเปลี่ยน ไม่งั้นคำที่กำลังพิมพ์ในช่องค้นหาจะหาย
+let topKey = ''; const fillTop = (bare) => { const k = [bare, pal.pcb, far()].join(); if (k !== topKey) { topKey = k; FIND.close(); fill($('#top'), bare ? '' : topHtml()); } else FIND.fresh(); };
 const stamp = () => { const s = { work: (far() ? D.phone : D.work)?.observedAt, quota: D.quota?.fetchedAt }; $$('[data-at]').forEach((e) => { const t = clock(s[e.dataset.at]); e.textContent = t ? tr('อ่านเมื่อ {0}', t) : ''; }); };
 let lastW = 0;
 function draw(top) {
@@ -149,7 +151,7 @@ function draw(top) {
   const [r, id] = where(), ae = document.activeElement, inMain = ae?.closest?.('main'), a = inMain && ae.dataset.a, fid = inMain && ae.id, caret = inMain && ['text', 'search'].includes(ae.type) ? ae.selectionStart : null, typed = gate() ? $$('#main input[id]').map((e) => [e.id, e.value, e.type]) : [], opened = top ? [] : $$('#main details[open]').map((d) => d.dataset.d), dark = UI.theme === 'dark' || (UI.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches), key = dark ? 'dark' : 'light', bare = gate();
   pal = PAL[key]; document.documentElement.dataset.app = key; document.documentElement.dataset.fx = UI.fx ? 'on' : 'off'; lastW = document.documentElement.clientWidth; resetSwipe(); dropPanes();
   fill($('#rail'), bare ? '' : `<a class="br" href="#home">${MARK(2.5)}<span>Orca Agentic<br>Bot Console</span></a><nav class="nav" aria-label="${tr('เมนูหลัก')}">${navHtml(r)}</nav><div class="foot"><a class="tag" href="/index.html">${tr('หน้าเดิม')}</a></div>`);
-  fillTabs(r); $('#tabs').hidden = bare; $('#rail').hidden = bare; document.body.style.paddingLeft = bare ? '0' : ''; fill($('#top'), bare ? '' : topHtml()); fill($('#main'), page(r, id)); stamp(); typed.forEach(([k, v, t]) => { const e = document.getElementById(k); if (e && v) { e.value = v; if (t !== e.type) { e.type = t; e.dataset.peek = 1; } } });
+  fillTabs(r); $('#tabs').hidden = bare; $('#rail').hidden = bare; document.body.style.paddingLeft = bare ? '0' : ''; fillTop(bare); fill($('#main'), page(r, id)); stamp(); typed.forEach(([k, v, t]) => { const e = document.getElementById(k); if (e && v) { e.value = v; if (t !== e.type) { e.type = t; e.dataset.peek = 1; } } });
   const bar = bare ? '' : TEAM.saveBar(); document.body.classList.toggle('dirty', !!bar); $('#savebar').hidden = !bar; if ($('#savebar').innerHTML !== bar) fill($('#savebar'), bar);
   opened.forEach((k) => { const d = $(`#main details[data-d="${k}"]`); if (d) d.open = true; });
   if (fid && fid !== 'main' && $('#' + fid)) { $('#' + fid).focus({ preventScroll: true }); if (caret !== null) $('#' + fid).setSelectionRange(caret, caret); } else if (a) $$('#main [data-a]').find((e) => e.dataset.a === a && !e.disabled)?.focus({ preventScroll: true }); if (!$('#sheet').open) LATE = {};
@@ -176,7 +178,7 @@ function paneFor(i) {
   $$('[id]', e).forEach((x) => x.removeAttribute('id')); cables($('main', e)); board(e); return panes[i] = e;
 }
 function dropPanes() { for (const i in panes) { panes[i].remove(); delete panes[i]; } }
-const canSwipe = () => !wide() && !$('#sheet').open && menuIx() >= 0;
+const canSwipe = () => !wide() && !FIND.open() && !$('#sheet').open && menuIx() >= 0;
 function prepSoon() { clearTimeout(prepT); if (!matchMedia('(any-pointer:coarse)').matches) return; const later = window.requestIdleCallback || ((f) => setTimeout(f, 30)), one = (d) => later(() => { if (!swipe && canSwipe()) paneFor(menuIx() + d); }); prepT = setTimeout(() => { one(1); one(-1); }, 250); }
 function resetSwipe() { if (!swipe) return; clearTimeout(swipe.timer); swipe = null; for (const e of [$('#main'), $('#bd'), $('#top')]) { shift(e, null); e.style.transition = e.style.willChange = ''; } Object.values(panes).forEach((e) => e.classList.remove('on')); }
 // ปล่อยนิ้วโดยไม่เปลี่ยนเมนู ถ้ามีข้อมูลใหม่มาระหว่างปัด ค่อยวาดตอนนี้
@@ -234,7 +236,7 @@ function showNotice() {
 }
 const ED = makeEditor({ api, far, changed: () => { draw(); showNotice(); }, say, lost: () => lock(), dialog: (d) => TEAM.dialog(d), closeDialog: (id) => TEAM.dialogGone(id), saved: (op) => { if (op !== 'Delete') readSnap(); } });
 const KIT = { esc, btn, lcd, card, li, warn, empty, led, opts, tabs, fold, D, ED, PROV, face, wide, sheet, head, close: closeSheet, toast, pcOnly, wait2, clock, askBox, need, readWork, redraw: () => draw(), lost: () => lock(), far, UI, out, sheetNow: () => sheetFn, reload() { ED.load(); readSnap(); readQuota(); }, async enter() { closeSheet(); await boot(); scrollTo(0, 0); } };
-const TEAM = makeTeam(KIT), PROJ = makeProjects(KIT), SET = makeSettings(KIT), DOOR = makeDoor({ ...KIT, redraw: () => { draw(); DOOR.hold(); } }); DOOR.take();
+const TEAM = makeTeam(KIT), FIND = makeFind({ ...KIT, depts: () => TEAM.depts() }), PROJ = makeProjects(KIT), SET = makeSettings(KIT), DOOR = makeDoor({ ...KIT, redraw: () => { draw(); DOOR.hold(); } }); DOOR.take();
 const ACT = {
   ...TEAM.ACT, ...PROJ.ACT, ...SET.ACT, ...DOOR.ACT, close: closeSheet, undo() { const f = undo; undo = null; $('#toast').hidden = true; f?.(); },
   async listLoad(k) { if (busy) return; busy = true; toast(tr('กำลังอ่านใหม่')); await (k === 'snap' ? readSnap() : read(k, k === 'reports' ? '/api/oabc/reports?fresh=1&now=1' : LISTS[k] + '?fresh=1')); busy = false; toast(k !== 'snap' && ['unavailable', 'unsupported'].includes(D[k]?.state) ? tr('ยังต่อ Orca ไม่ได้') : D[k] ? tr('อ่านข้อมูลใหม่แล้ว') : tr('อ่านไม่ได้ ลองอีกครั้ง')); },
@@ -254,7 +256,7 @@ new ResizeObserver(() => { if (!swipe) board(); }).observe($('#main'));
 document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'setf') return SET.submit(f); if (f.id === 'doorf') return DOOR.submit(f); const n = $('#nm', f), v = n.value.trim(); if (!v) return n.focus(); const go = TEAM.FORM[f.dataset.form]; go(v, f); closeSheet(); });
 const filter = (e) => { const k = e.target.dataset?.flt; if (k && !e.isComposing) { PROJ.filter(k, e.target.value); draw(); } };
 document.addEventListener('input', filter); document.addEventListener('compositionend', filter);
-addEventListener('hashchange', () => { if (DOOR.take()) return draw(true); if (landed) { landed--; return; } closeSheet(); draw(true); showNotice(); });
+addEventListener('hashchange', () => { if (DOOR.take()) return draw(true); FIND.close(); if (landed) { landed--; return; } closeSheet(); draw(true); showNotice(); });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (document.documentElement.clientWidth !== lastW) draw(); }, 150); });
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => draw());
 const fonts = Promise.all([500, 600, 700].map((w) => document.fonts.load(`${w} 18px "Chakra Petch"`, 'กA').catch(() => 0)));
