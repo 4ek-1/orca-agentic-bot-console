@@ -1,4 +1,5 @@
-// OABC หน้าใหม่ รอบ 1: หน้าหลักอ่านข้อมูลจริงอย่างเดียว เมนูอื่นยังพาไปหน้าเดิม
+// OABC หน้าใหม่ รอบ 2: หน้าหลัก ทีมบอท โปรเจกต์ ใช้ข้อมูลจริง ตั้งค่าส่วนใหญ่ยังพาไปหน้าเดิม
+// ไฟล์นี้คือโครงหน้า ข้อมูล และหน้าหลัก ส่วน edit.js ต่อกับตัวแก้โปรไฟล์ team.js กับ projects.js คือหน้าของสองเมนูนั้น
 // ข้อมูลมาจาก API บนเครื่องนี้เท่านั้น ข้อความทุกชิ้นที่มาจากบอทต้องผ่าน esc() หรือวาดเป็นพิกเซล ห้ามใส่เป็น HTML ตรง ๆ
 {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -7,7 +8,7 @@ const wide = () => matchMedia('(min-width:960px)').matches, clamp = (v, a, b) =>
 
 // ---------- ข้อมูล ----------
 // แต่ละก้อนเป็น undefined ตอนยังไม่เคยอ่าน และ null เมื่ออ่านไม่ได้
-const D = { auth: undefined, snap: undefined, work: undefined, quota: undefined }, WORK_EVERY = 30000;
+const D = { auth: undefined, snap: undefined, work: undefined, quota: undefined, projects: undefined, reports: undefined }, WORK_EVERY = 30000;
 let workAt = 0, busy = false;
 async function api(path, options) {
   const r = await fetch(path, { credentials: 'same-origin', headers: { accept: 'application/json', ...(options?.body ? { 'content-type': 'application/json' } : {}) }, ...options });
@@ -21,29 +22,33 @@ async function read(name, path) {
     const r = await api(path); if (r.status === 401) return lock(); put(name, r.ok ? r.body : r.status === 403 && name !== 'quota' ? { remote: true } : null);
   } catch { put(name, null); }
 }
-async function lock() { D.auth = { authenticated: false }; closeFeed(); draw(true); }
+async function lock() { if (!D.auth?.authenticated) return; D.auth = { authenticated: false }; closeFeed(); closeSheet(); ED.send({ type: 'authLost' }); draw(true); }
+// ข้อมูลของทีม โปรเจกต์ และรายงาน อ่านเมื่อเปิดหน้านั้นครั้งแรก
+const asked = {}, LISTS = { projects: '/api/oabc/projects', reports: '/api/oabc/reports' };
+function need(k) { if (asked[k] || !D.auth?.authenticated) return; asked[k] = 1; setTimeout(() => (k === 'team' ? ED.load() : read(k, LISTS[k]))); }
 const readSnap = () => read('snap', '/api/oabc/snapshot'), readQuota = () => read('quota', '/api/quota');
 const readWork = (fresh) => { workAt = Date.now(); return read('work', '/api/oabc/bot-work' + (fresh ? '?fresh=1' : '')); };
 let feed = null;
 const closeFeed = () => { feed?.close(); feed = null; };
 function openFeed() {
   if (feed || !window.EventSource || D.snap?.remote) return; feed = new EventSource('/api/oabc/events');
-  feed.addEventListener('snapshot-changed', () => { readSnap(); readQuota(); });
+  feed.addEventListener('snapshot-changed', () => { readSnap(); readQuota(); if (asked.team) ED.load(); });
 }
 async function boot() {
   try { const r = await api('/api/auth-state'); D.auth = r.ok ? r.body : null; } catch { D.auth = null; }
   draw(); if (!D.auth?.authenticated) return;
+  if (asked.team) ED.load();
   await Promise.all([readSnap(), readQuota(), readWork()]); openFeed();
 }
 async function reread() { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); if (!D.auth?.authenticated) await boot(); else await Promise.all([readSnap(), readQuota(), readWork(true)]); busy = false; toast(D.work === null || D.work?.state === 'unavailable' ? 'ยังต่อ Orca ไม่ได้' : 'อ่านข้อมูลใหม่แล้ว'); }
 const live = () => !document.hidden && D.auth?.authenticated && !D.work?.remote;
 setInterval(() => { if (live() && Date.now() - workAt >= WORK_EVERY) readWork(); }, 5000);
-document.addEventListener('visibilitychange', () => { if (live() && Date.now() - workAt > 10000) { readWork(); readSnap(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D.auth && !D.auth.authenticated) return boot(); if (live() && Date.now() - workAt > 10000) { readWork(); readSnap(); } });
 
 // ---------- คำและสถานะ ----------
-const LED = { ready: ['#f7f3ea', '#25292f', 'check', 'พร้อมใช้'], stop: ['#b54c42', '#ffffff', 'stop', 'หยุดพัก'], reserve: ['#e3a26c', '#25292f', 'shield', 'กันไว้ให้ผู้ประสาน'], high: ['#f3cda8', '#25292f', 'up2', 'ใช้ไปเยอะ'], unreadable: ['#c9c3b4', '#25292f', 'ask', 'อ่านไม่ได้'], unsure: ['#c9c3b4', '#25292f', 'ask', 'รอยืนยัน'], mismatch: ['#f3cda8', '#25292f', 'warn', 'บัญชีไม่ตรง'],
+const LED = { ready: ['#f7f3ea', '#25292f', 'check', 'พร้อมใช้'], stop: ['#b54c42', '#ffffff', 'stop', 'หยุดพัก'], reserve: ['#e3a26c', '#25292f', 'shield', 'กันไว้ให้ผู้ประสาน'], high: ['#f3cda8', '#25292f', 'up2', 'ใช้ไปเยอะ'], unreadable: ['#c9c3b4', '#25292f', 'ask', 'อ่านไม่ได้'], unsure: ['#c9c3b4', '#25292f', 'ask', 'รอยืนยัน'], mismatch: ['#f3cda8', '#25292f', 'warn', 'บัญชีไม่ตรง'], ban: ['#b54c42', '#ffffff', 'ban', 'ห้ามใช้'], old: ['#b54c42', '#ffffff', 'ask', 'ไม่มีในรายการแล้ว'], draft: ['#f3cda8', '#25292f', 'paper', 'ยังไม่บันทึก'],
   'needs-you': ['#e3a26c', '#25292f', 'bell', 'รอคุณตอบ'], 'in-progress': ['#416f97', '#ffffff', 'play', 'กำลังทำงาน'], waiting: ['#a9cbe0', '#25292f', 'pause', 'รอเรื่องอื่นอยู่'], idle: ['#f7f3ea', '#25292f', 'check', 'ว่าง'], paused: ['#c9c3b4', '#25292f', 'pause', 'พักไว้'], unknown: ['#c9c3b4', '#25292f', 'ask', 'ไม่ทราบสถานะ'], use: ['#416f97', '#ffffff', 'check', 'ใช้อยู่'] };
-const led = (k) => { const [c, t, i, n] = LED[k] || LED.unknown; return `<span class="led" style="--c:${c};--t:${t}">${I(i, t, 1.5)}${n}</span>`; };
+const led = (k, word) => { const [c, t, i, n] = LED[k] || LED.unknown; return `<span class="led" style="--c:${c};--t:${t}">${I(i, t, 1.5)}${word || n}</span>`; };
 const DAY = { hour: '2-digit', minute: '2-digit', hour12: false };
 const clock = (v) => { const d = new Date(typeof v === 'number' && v < 1e12 ? v * 1000 : v); if (!v || isNaN(d)) return ''; const t = d.toLocaleTimeString('th-TH', DAY); return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })} ${t}`; };
 // หุ่นยนต์: ชื่อที่มีภาพของตัวเองใช้ภาพนั้น ชื่ออื่นได้ภาพเดิมทุกครั้งจากชื่อ
@@ -51,13 +56,15 @@ const FACES = ['Tuesday', 'Saturday', 'Wednesday', 'Friday', 'Monday', 'Sunday']
 const face = (n) => FACES.find((f) => f.toLowerCase() === String(n).trim().toLowerCase()) || FACES[[...String(n)].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 9973, 7) % FACES.length];
 
 // ---------- ชิ้นส่วน ----------
-const btn = (t, a, c = '', i = '', x = '') => `<button type="button" class="btn ${c}" data-a="${a}" ${x}>${i ? I(i, 'ink', 2) : ''}${H3(t, 'ink', 30)}</button>`;
-const out = (t, h, c = '', i = '') => `<a class="btn ${c}" href="${h}">${i ? I(i, 'ink', 2) : ''}${H3(t, 'ink', 30)}</a>`;
-const lcd = (t, s, art) => `<section class="lcd"><div><div class="row"><div class="g"><h1>${H1(t)}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div>${IC[art] ? I(art, 'lcd', 4) : B(face(art), 3.5, 'lcd')}</div></div></section>`;
+const btn = (t, a, c = '', i = '', x = '') => `<button type="button" class="btn ${c}" data-a="${a}" ${x}>${i ? I(i, c.includes('r') ? '#ffffff' : 'ink', 2) : ''}${H3(t, c.includes('r') ? '#ffffff' : 'ink', 30)}</button>`;
+const out = (t, h, c = '', i = '', tab = 0) => `<a class="btn ${c}" href="${h}" ${tab ? 'target="_blank" rel="noopener"' : ''}>${i ? I(i, 'ink', 2) : ''}${H3(t, 'ink', 30)}</a>`;
+const lcd = (t, s, art, back) => `<section class="lcd"><div><div class="row"><div class="g">${back ? `<a class="back" href="#${back[0]}">${I('arrow', 'ink', 2)}${H3(back[1], 'ink')}</a>` : ''}<h1>${H1(t)}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div>${IC[art] ? I(art, 'lcd', 4) : B(face(art), 3.5, 'lcd')}</div></div></section>`;
 const card = (h, body, o = '', right = '') => `<section class="chip ${o}"><i class="dot"></i>${h || right ? `<div class="hd">${h ? `<h2>${H2(h, 'silk', right ? 60 : 0)}</h2>` : ''}${right}</div>` : ''}${body}</section>`;
 const li = (a) => `<ul class="li">${a.map((x) => `<li>${x}</li>`).join('')}</ul>`, warn = (h) => `<div class="warn">${I('warn', 'ink', 2)}<div>${h}</div></div>`;
-const empty = (art, t, s) => `<div class="empty">${IC[art] ? I(art, 'silk', 4) : B(art, 4)}<div>${H3(t)}</div><p class="m">${s}</p></div>`;
-const wait2 = '<div class="sk"></div><div class="sk"></div>', opts = (k, v, list) => `<div class="opts" role="radiogroup">${list.map(([id, t]) => `<button type="button" class="op" role="radio" aria-checked="${v === id}" data-a="${k}|${id}">${t}</button>`).join('')}</div>`;
+const empty = (art, t, s, b = '') => `<div class="empty">${IC[art] ? I(art, 'silk', 4) : B(art, 4)}<div>${H3(t)}</div><p class="m">${s}</p>${b}</div>`;
+const tabs = (l, on) => `<nav class="sec" aria-label="หน้าย่อย"><div class="tabs">${l.map(([h, t]) => `<a class="btn" href="#${h}" ${on === h ? 'aria-current="page"' : ''}>${H3(t, 'ink')}</a>`).join('')}</div></nav>`;
+const fold = (id, n, s, body) => `<details data-d="${id}"><summary><span class="g"><b>${n}</b><span class="m" style="display:block">${s}</span></span>${I('fold')}</summary><div class="in">${body}</div></details>`;
+const wait2 = '<div class="sk"></div><div class="sk"></div>', opts = (k, v, list) => `<div class="opts" role="radiogroup">${list.map(([id, t, s, dis]) => `<button type="button" class="op" role="radio" aria-checked="${v === id}" data-a="${k}|${id}" ${dis ? 'disabled' : ''}>${t}${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`;
 
 // ---------- หน้าหลัก ----------
 const asks = () => D.work?.asks || [];
@@ -66,7 +73,7 @@ function askBox(a) {
   const body = qs.map((q, n) => `<p class="askq">${many ? `${n + 1}. ` : ''}${esc(q.text)}</p>${q.options.length ? `<ul class="ans" aria-label="ตัวเลือก">${q.options.map((o) => `<li>${I(o.recommended ? 'check' : 'next', 'silk', 1.5)}<span class="g">${esc(o.label)}${o.recommended ? ' (บอทแนะนำ)' : ''}${o.detail ? `<small>${esc(o.detail)}</small>` : ''}</span></li>`).join('')}</ul>${q.multi ? '<p class="m" style="margin:-6px 0 10px">เลือกได้มากกว่าหนึ่งข้อ</p>' : ''}` : ''}`).join('');
   return `<div class="row" style="align-items:flex-start">${B(face(a.botName), 2.5)}<div class="g"><p class="m">${esc(a.botName)} · เรื่องที่ ${a.number}${a.askedAt ? ` · ถามเมื่อ ${clock(a.askedAt)}` : ''}</p>${a.questions.length ? `<p style="font-weight:600;margin-bottom:4px">${esc(a.title)}</p>${a.context ? `<p class="m askc">${esc(a.context)}</p>` : ''}` : ''}${body}</div></div><div class="row">${a.canOpen ? btn('ไปตอบใน Orca', `open|${a.key}|${a.number}`, '', 'chat') : `<p class="m">เปิด Orca แล้วดูเรื่องที่ ${a.number} ของ ${esc(a.botName)}</p>`}</div>`;
 }
-const botRow = (b) => `<div class="tap"><span class="face n">${B(face(b.name), 2.5)}</span><span class="g"><b>${esc(b.name)}</b>${b.doing ? `<span class="m" style="display:block">${esc(b.doing)}</span>` : ''}</span>${led(b.status)}</div>`;
+const botRow = (b) => `<a class="tap" href="#team-bot-${encodeURIComponent(b.id)}"><span class="face n">${B(face(b.name), 2.5)}</span><span class="g"><b>${esc(b.name)}</b>${b.doing ? `<span class="m" style="display:block">${esc(b.doing)}</span>` : ''}</span>${led(b.status)}</a>`;
 const PROV = { claude: 'Claude', codex: 'Codex', opencodeGo: 'OpenCode Go', antigravity: 'Antigravity' }, POOL = { pool_851e43bd: 'AG Gemini', pool_eeda9c8d: 'AG Claude/GPT' };
 const unitName = (u) => POOL[u.pool] || PROV[u.provider] || 'ค่ายอื่น', RANK = ['stop', 'mismatch', 'reserve', 'high', 'unreadable', 'ready', 'unsure'], // ใช้ไป 0% แต่ไม่มีเวลาเริ่มรอบใหม่: เซิร์ฟเวอร์ถือว่ายังไม่รู้ จึงบอกว่ารอยืนยัน ไม่ใช่อ่านไม่ได้
   noReset = (u) => u.status === 'unreadable' && !u.error && [u.fiveHour, u.weekly, u.monthly].some((w) => w?.usedPercent === 0 && !w.resetsAt), unitState = (u) => u.accountMismatch ? 'mismatch' : noReset(u) ? 'unsure' : u.status;
@@ -85,19 +92,17 @@ function home() {
   const [t, sub, art] = w === undefined ? ['กำลังอ่าน', 'รอข้อมูลจาก Orca สักครู่', 'sync'] : far ? ['OABC', 'เปิดจากเครื่องอื่นอยู่', 'phone'] : down ? ['ต่อ Orca ไม่ได้', 'เปิด Orca บนคอมเครื่องนี้ แล้วกดอ่านใหม่', 'Monday'] : old ? ['อ่านงานบอทไม่ได้', 'Orca รุ่นนี้ยังไม่บอกว่าบอททำอะไรอยู่', 'Monday'] : [n ? `มี ${n} เรื่อง` : 'ไม่มีอะไรรอ', `${n ? 'รอคุณตอบ · ' : ''}${B2.length ? `บอททำงานอยู่ ${work} ตัว` : 'ยังไม่พบบอทใน Orca'}`, n ? A[0].botName : 'Friday'];
   const al = []; if (w?.state === 'partial') al.push(`อ่านงานของ ${esc(B2.filter((b) => b.status === 'unknown').map((b) => b.name).join(' ') || 'บอทบางตัว')} ไม่ได้ เรื่องที่รออาจไม่ครบ`); if (w?.truncated) al.push('งานเยอะเกินที่หน้านี้แสดงได้ ดูทั้งหมดใน Orca'); if (s === null) al.push('อ่านข้อมูลของ OABC ไม่ได้ ลองกดอ่านใหม่');
   const ask = card('รอคุณตอบ', w === undefined ? wait2 : far ? pcOnly() : down || old ? empty('ask', 'ยังไม่รู้', 'ถ้าบอทถามอะไรไว้ ให้ดูใน Orca ก่อน') : n ? li(A.map(askBox)) : w.state === 'partial' ? empty('ask', 'ไม่พบเรื่องที่รอ', 'แต่มีบอทบางตัวที่อ่านไม่ได้') : empty('Friday', 'ไม่มีเรื่องค้าง', 'ถ้าบอทติดอะไร จะขึ้นที่นี่ก่อนเสมอ'));
-  const team = card('ทีมตอนนี้', w === undefined ? wait2 : far ? '<p class="m">ดูได้บนคอม</p>' : B2.length ? li(B2.map(botRow)) : `<p class="m">${down ? 'ต่อ Orca ไม่ได้ จึงไม่รู้ว่าบอททำอะไรอยู่' : 'ยังไม่พบบอทใน Orca'}</p>`);
+  const team = card('ทีมตอนนี้', w === undefined ? wait2 : far ? '<p class="m">ดูได้บนคอม</p>' : B2.length ? li(B2.map(botRow)) + '<div class="lks"><a class="lk" href="#team">ดูทีมทั้งหมด</a></div>' : `<p class="m">${down ? 'ต่อ Orca ไม่ได้ จึงไม่รู้ว่าบอททำอะไรอยู่' : 'ยังไม่พบบอทใน Orca'}</p>`);
   const q = D.quota, stop = s?.quotaPolicy?.stop || q?.thresholds?.gates?.stop, U = [...(q?.units || [])].sort((a, b) => RANK.indexOf(unitState(a)) - RANK.indexOf(unitState(b)));
   const quota = card('โควตาที่ใช้ไป', q === undefined ? wait2 : U.length ? li(U.map((u) => quotaBox(u, stop))) + `<div class="ln"></div><p class="m">${stop ? 'เส้นตั้งคือจุดที่หยุดใช้ค่ายนั้น · ' : ''}<span data-at="quota"></span>${q.stale ? ' · ข้อมูลเก่า' : ''}</p>` : `<p><b>ยังอ่านโควตาไม่ได้</b></p><p class="m">${NOQUOTA[q?.errorCode] || 'โปรแกรม OABC ไม่ตอบเรื่องโควตา ลองกดอ่านใหม่'}</p>`, 'o');
-  const p = s?.home?.activeProfile, prof = card('โปรไฟล์', s === undefined ? wait2 : p ? `<div class="row"><div class="g">${H3(p.name, 'silk', 90)}<p class="m">ชุดโมเดลของทั้งทีม</p></div>${led('use')}</div>` : `<p class="m">${s?.remote ? 'ดูได้บนคอม' : 'ยังไม่ได้เลือกโปรไฟล์'}</p>`);
+  const p = s?.home?.activeProfile, prof = card('โปรไฟล์', s === undefined ? wait2 : p ? `<div class="row"><div class="g">${H3(ED.thai(p.name), 'silk', 90)}<p class="m">ชุดโมเดลของทั้งทีม สลับทีเดียวเปลี่ยนทุกแผนก</p></div>${led('use')}</div><div class="row" style="margin-top:10px">${btn('สลับโปรไฟล์', 'profiles', 'd', 'sync')}</div>` : `<p class="m">${s?.remote ? 'ดูได้บนคอม' : 'ยังไม่ได้เลือกโปรไฟล์'}</p>${s && !s.remote ? `<div class="row" style="margin-top:10px">${btn('เลือกโปรไฟล์', 'profiles', 'd')}</div>` : ''}`);
   const N = s?.home?.needsYou || [], bad = [...new Set(N.map((x) => NOTE[x.id] || 'รายชื่อแผนกมีเรื่องควรตรวจ ดูในหน้าเดิม'))], look = bad.length ? card('ควรดู', li(bad.map((x) => `<div class="row">${I('warn')}<p class="g">${x}</p></div>`))) : '';
   return lcd(t, sub, art) + (al.length ? `<div class="sec">${al.map(warn).join('')}</div>` : '') + `<div class="cols"><div>${ask}${team}${wide() ? prof : ''}</div><div>${quota}${wide() ? '' : prof}${look}${card('', `<div class="row">${btn('อ่านใหม่', 'reread', 'd', 'sync')}</div><p class="m" style="margin-top:8px"><span data-at="work"></span></p>`)}</div></div>`;
 }
 
-// ---------- เมนูที่ยังไม่ย้าย ----------
-const SOON = { team: ['ทีมบอท', 'team', 'โปรไฟล์ แผนก คนทำ คนตรวจ และรายการห้ามใช้', '/#bots'], projects: ['โปรเจกต์', 'folder', 'โปรเจกต์ ประวัติ และรายงาน', '/#projects'] };
-const soon = (k) => { const [t, ic, what, href] = SOON[k]; return lcd(t, 'ส่วนนี้ยังใช้หน้าเดิม', ic) + `<div class="cols">${card('ยังไม่ย้ายมา', `<p style="margin-bottom:12px">${what} จะมาในรอบ 2 ระหว่างนี้ใช้หน้าเดิมได้ตามปกติ</p><div class="row">${out('เปิดหน้าเดิม', href, '', 'next')}</div>`)}</div>`; };
+// ---------- ตั้งค่า และหน้าประตู ----------
 const setup = () => lcd('ตั้งค่า', 'หน้าตาของหน้าใหม่ เก็บไว้ในเครื่องนี้', 'gear') + `<div class="cols">${card('หน้าตา', `<p><b>ธีม</b></p>${opts('theme', UI.theme, [['auto', 'ตามเครื่อง'], ['light', 'สว่าง'], ['dark', 'มืด']])}<div class="ln"></div><div class="set"><div class="g"><b>เอฟเฟกต์แสงไฟ</b><p class="m">ไฟวิ่ง แสงบนจอ และโลโก้ขยับ</p></div><span class="end"><button type="button" class="sw" role="switch" aria-checked="${UI.fx}" aria-label="เอฟเฟกต์แสงไฟ" data-a="fx"></button></span></div>`)}${card('ตั้งค่าอื่น', `<p style="margin-bottom:12px">โควตา มือถือ รหัสผ่าน และสำรองข้อมูล จะมาในรอบ 3 ระหว่างนี้ใช้หน้าเดิมได้ตามปกติ</p><div class="row">${out('เปิดหน้าเดิม', '/#settings', '', 'next')}</div>`, 'o')}</div>`;
-const door = () => { const a = D.auth; return a === undefined ? lcd('กำลังเปิด', 'รอสักครู่', 'sync') : a === null ? lcd('เปิดไม่ได้', 'โปรแกรม OABC ไม่ตอบ', 'Monday') + `<div class="cols">${card('', `<p style="margin-bottom:12px">ตรวจว่า OABC ยังเปิดอยู่ แล้วลองอีกครั้ง</p><div class="row">${btn('ลองใหม่', 'reread', '', 'sync')}</div>`)}</div>` : lcd('เข้าสู่ระบบก่อน', a.settingsError ? 'ไฟล์ตั้งค่าของ OABC อ่านไม่ได้' : 'หน้าใหม่ใช้รหัสเดียวกับหน้าเดิม', 'lock') + `<div class="cols">${card('', `<p style="margin-bottom:12px">เข้าสู่ระบบที่หน้าเดิม แล้วกลับมาเปิดหน้านี้อีกครั้ง</p><div class="row">${out('ไปหน้าเข้าสู่ระบบ', '/', '', 'lock')}</div>`)}</div>`; };
+const door = () => { const a = D.auth; return a === undefined ? lcd('กำลังเปิด', 'รอสักครู่', 'sync') : a === null ? lcd('เปิดไม่ได้', 'โปรแกรม OABC ไม่ตอบ', 'Monday') + `<div class="cols">${card('', `<p style="margin-bottom:12px">ตรวจว่า OABC ยังเปิดอยู่ แล้วลองอีกครั้ง</p><div class="row">${btn('ลองใหม่', 'reread', '', 'sync')}</div>`)}</div>` : lcd('เข้าสู่ระบบก่อน', a.settingsError ? 'ไฟล์ตั้งค่าของ OABC อ่านไม่ได้' : 'หน้าใหม่ใช้รหัสเดียวกับหน้าเดิม', 'lock') + `<div class="cols">${card('', `<p style="margin-bottom:12px">เข้าสู่ระบบที่หน้าเดิม ซึ่งจะเปิดในแท็บใหม่ แล้วกลับมาที่แท็บนี้${ED.view().status.hasUnsavedWork ? ' สิ่งที่คุณแก้ค้างไว้ยังอยู่' : ''}</p><div class="row">${out('ไปหน้าเข้าสู่ระบบ', '/', '', 'lock', 1)}</div>`)}</div>`; };
 
 // ---------- หน้าตาที่จำไว้ในเครื่อง ----------
 const KEY = 'oabc-next-ui', UI = { theme: 'auto', fx: true };
@@ -106,8 +111,12 @@ const keepUi = () => { try { localStorage.setItem(KEY, JSON.stringify(UI)); } ca
 
 // ---------- วาดหน้าจอ ----------
 const NAV = [['home', 'หน้าหลัก', 'home'], ['team', 'ทีมบอท', 'team'], ['projects', 'โปรเจกต์', 'folder'], ['setup', 'ตั้งค่า', 'gear']];
-const route = () => { const h = location.hash.slice(1); return NAV.some((n) => n[0] === h) ? h : 'home'; }, gate = () => !D.auth?.authenticated;
-const page = (r) => (gate() ? door() : r === 'home' ? home() : r === 'setup' ? setup() : soon(r));
+// #team-bots แปลว่าเมนู team หน้าย่อย bots
+const where = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* ลิงก์เสีย กลับหน้าหลัก */ } const i = h.indexOf('-'), r = i < 0 ? h : h.slice(0, i); return NAV.some((n) => n[0] === r) ? [r, i < 0 ? '' : h.slice(i + 1)] : ['home', '']; }, route = () => where()[0], gate = () => !D.auth?.authenticated;
+// หน้าใดหน้าหนึ่งพลาด ต้องไม่ทำให้ทั้งแอปค้าง
+function page(r, id = '') {
+  try { return gate() ? door() : r === 'team' ? TEAM.page(id) : r === 'projects' ? PROJ.page(id) : r === 'setup' ? setup() : home(); } catch (e) { console.error(e); return lcd('แสดงหน้านี้ไม่ได้', 'ข้อมูลและสิ่งที่แก้ค้างไว้ยังอยู่', 'Monday') + card('', `<p style="margin-bottom:12px">ลองอ่านใหม่ ถ้ายังเป็นอยู่ ใช้หน้าเดิมไปก่อน</p><div class="row">${btn('อ่านใหม่', 'reread', '', 'sync')}${out('เปิดหน้าเดิม', '/', 'd')}</div>`); }
+}
 const navHtml = (r) => { const n = asks().length; return NAV.map(([h, t, ic]) => { const on = r === h; return `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${I(ic, on ? 'ink' : 'white', 2)}<span>${t}</span>${h === 'home' && n ? `<span class="n" aria-label="รอ ${n} เรื่อง">${n}</span>` : ''}</a>`; }).join(''); };
 // วาดเมนูล่างใหม่เฉพาะเมื่อเปลี่ยนจริง ไม่งั้นการแตะที่คาบเกี่ยวกับการวาดจะหาย
 let tabKey = ''; const fillTabs = (r) => { const k = [r, asks().length, pal.pcb, document.fonts.status].join(); if (k !== tabKey) { tabKey = k; fill($('#tabs'), navHtml(r)); } };
@@ -117,11 +126,13 @@ let lastW = 0;
 function draw(top) {
   // ไม่วาดทับระหว่างนิ้วกำลังปัด วาดหลังปล่อย
   if (swipe && !top) { late = true; return; } late = false;
-  const r = route(), a = document.activeElement?.closest?.('main') && document.activeElement.dataset.a, dark = UI.theme === 'dark' || (UI.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches), key = dark ? 'dark' : 'light', bare = gate();
+  const [r, id] = where(), ae = document.activeElement, inMain = ae?.closest?.('main'), a = inMain && ae.dataset.a, fid = inMain && ae.id, caret = fid === 'f-q' ? ae.selectionStart : null, opened = top ? [] : $$('#main details[open]').map((d) => d.dataset.d), dark = UI.theme === 'dark' || (UI.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches), key = dark ? 'dark' : 'light', bare = gate();
   pal = PAL[key]; document.documentElement.dataset.app = key; document.documentElement.dataset.fx = UI.fx ? 'on' : 'off'; lastW = document.documentElement.clientWidth; resetSwipe(); dropPanes();
   fill($('#rail'), bare ? '' : `<a class="br" href="#home">${MARK(2.5)}<span>Orca Agentic<br>Bot Console</span></a><nav class="nav" aria-label="เมนูหลัก">${navHtml(r)}</nav><div class="foot"><a class="tag" href="/">หน้าเดิม</a><span class="ver">หน้าใหม่ รุ่นทดลอง</span></div>`);
-  fillTabs(r); $('#tabs').hidden = bare; $('#rail').hidden = bare; document.body.style.paddingLeft = bare ? '0' : ''; fill($('#top'), bare ? '' : topHtml()); fill($('#main'), page(r)); stamp();
-  if (a) $$('#main [data-a]').find((e) => e.dataset.a === a)?.focus({ preventScroll: true }); LATE = {};
+  fillTabs(r); $('#tabs').hidden = bare; $('#rail').hidden = bare; document.body.style.paddingLeft = bare ? '0' : ''; fill($('#top'), bare ? '' : topHtml()); fill($('#main'), page(r, id)); stamp();
+  const bar = bare ? '' : TEAM.saveBar(); document.body.classList.toggle('dirty', !!bar); $('#savebar').hidden = !bar; if ($('#savebar').innerHTML !== bar) fill($('#savebar'), bar);
+  opened.forEach((k) => { const d = $(`#main details[data-d="${k}"]`); if (d) d.open = true; });
+  if (fid && fid !== 'main' && $('#' + fid)) { $('#' + fid).focus({ preventScroll: true }); if (caret !== null) $('#' + fid).setSelectionRange(caret, caret); } else if (a) $$('#main [data-a]').find((e) => e.dataset.a === a && !e.disabled)?.focus({ preventScroll: true }); if (!$('#sheet').open) LATE = {};
   if (top) scrollTo(0, 0); document.title = `${gate() ? 'เข้าสู่ระบบ' : NAV.find((n) => n[0] === r)[1]} · OABC`;
   cables($('#main')); board(); prepSoon();
   // ให้ไฟบนจอเดินต่อจากเดิม ไม่เริ่มใหม่ทุกครั้งที่วาดหน้า
@@ -145,7 +156,7 @@ function paneFor(i) {
   $$('[id]', e).forEach((x) => x.removeAttribute('id')); cables($('main', e)); board(e); return panes[i] = e;
 }
 function dropPanes() { for (const i in panes) { panes[i].remove(); delete panes[i]; } }
-const canSwipe = () => !wide() && menuIx() >= 0;
+const canSwipe = () => !wide() && !$('#sheet').open && menuIx() >= 0;
 function prepSoon() { clearTimeout(prepT); if (!matchMedia('(any-pointer:coarse)').matches) return; const later = window.requestIdleCallback || ((f) => setTimeout(f, 30)), one = (d) => later(() => { if (!swipe && canSwipe()) paneFor(menuIx() + d); }); prepT = setTimeout(() => { one(1); one(-1); }, 250); }
 function resetSwipe() { if (!swipe) return; clearTimeout(swipe.timer); swipe = null; for (const e of [$('#main'), $('#bd'), $('#top')]) { shift(e, null); e.style.transition = e.style.willChange = ''; } Object.values(panes).forEach((e) => e.classList.remove('on')); }
 // ปล่อยนิ้วโดยไม่เปลี่ยนเมนู ถ้ามีข้อมูลใหม่มาระหว่างปัด ค่อยวาดตอนนี้
@@ -156,13 +167,13 @@ function moveTo(s, x, ms) {
 }
 function release(s, go, v) {
   const left = go ? s.w - Math.abs(s.dx) : Math.abs(s.dx), ms = calm() ? 0 : clamp(left / Math.max(v, 1.1), 120, 300) | 0, to = go ? s.at + s.side : s.at, side = s.side;
-  s.fin = () => { clearTimeout(s.timer); if (!go) return calmDown(); landed++; location.hash = NAV[to][0]; draw(true); };
+  s.fin = () => { clearTimeout(s.timer); if (!go) return calmDown(); if (location.hash !== '#' + NAV[to][0]) landed++; location.hash = NAV[to][0]; draw(true); };
   if (go) fillTabs(NAV[to][0]); if (!ms) return s.fin(); $('#main').offsetWidth; const x = go ? -side * s.w : 0;
   for (const e of [$('#main'), $('#bd'), ...(s.y0 > 0 ? [$('#top')] : [])]) if (s.pane || e.id === 'main') shift(e, x, ms); if (s.pane) shift(s.pane, x + side * s.w, ms); s.timer = setTimeout(s.fin, ms + 20);
 }
 addEventListener('touchstart', (e) => {
   const el = e.target, t = e.touches[0]; if (swipe?.fin && el.closest?.('#tabs')) swipe.fin(); if (e.touches.length > 1) { if (swipe && !swipe.fin) release(swipe, false, 1); return; }
-  if (!el.closest || el.closest('input:focus,#tabs,#toast')) return; swipe?.fin?.(); if (!canSwipe() || t.clientX < 10 || t.clientX > innerWidth - 10) return;
+  if (!el.closest || el.closest('input:focus,dialog,#tabs,#savebar,#toast')) return; swipe?.fin?.(); if (!canSwipe() || t.clientX < 10 || t.clientX > innerWidth - 10) return;
   const s = { x: t.clientX, y: t.clientY, at: menuIx(), w: document.documentElement.clientWidth, y0: scrollY, side: 0, dx: 0, log: [] }; let on = 0, dead = 0;
   const mv = (e) => {
     if (dead || (on && swipe !== s) || s.fin) return; const t = e.touches[0]; let x = t.clientX - s.x; const y = t.clientY - s.y;
@@ -179,8 +190,34 @@ addEventListener('touchstart', (e) => {
 }, { passive: true });
 
 
-function toast(t) { const e = $('#toast'); e.hidden = false; e.innerHTML = `<span>${esc(t)}</span>`; clearTimeout(timer); timer = setTimeout(() => { e.hidden = true; }, 4000); }
+// ---------- กล่องเด้ง และข้อความล่างจอ ----------
+let undo = null, sheetFn = null;
+function toast(t, back) {
+  undo = back || null; const e = $('#toast'), host = $('#sheet').open ? $('#sheet') : document.body; if (e.parentNode !== host) host.append(e); e.hidden = false; e.innerHTML = `<span>${esc(t)}</span>${back ? '<button type="button" data-a="undo">เลิกทำ</button>' : ''}`;
+  clearTimeout(timer); timer = setTimeout(() => { e.hidden = true; undo = null; }, back ? 8000 : Math.max(4000, t.length * 70));
+}
+const head = (t) => `<div class="sh"><h2 id="sheetTitle">${H3(t, '#ffffff')}</h2><button type="button" class="btn c sq" data-a="close" aria-label="ปิด">${I('x', 'ink')}</button></div>`;
+// เปิดหรือวาดกล่องซ้ำ focus คือปุ่มที่ต้องอยู่ในมือต่อหลังวาดใหม่
+function sheet(fn, focus) {
+  const d = $('#sheet'), t = $('#toast'), same = d.open && sheetFn === fn, y = same ? d.scrollTop : 0; if (d.contains(t)) document.body.append(t); sheetFn = fn; fill(d, fn()); if (!d.open) d.showModal(); d.scrollTop = y;
+  if (focus) $$('[data-a]', d).find((e) => e.dataset.a === focus)?.focus({ preventScroll: true }); else { const n = $('#nm', d); if (n) { n.focus(); n.select(); } }
+}
+const closeSheet = () => { const d = $('#sheet'); if (d.open) d.close(); };
+$('#sheet').addEventListener('close', () => { if ($('#sheet').open) return; const t = $('#toast'); if (t.parentNode !== document.body) document.body.append(t); sheetFn = null; TEAM.dialogClosed(); });
+// กล่องเตือนอยู่บนสุดของหน้าทีม คนที่กดบันทึกจากที่อื่นต้องถูกพาไปเห็น
+let toNotice = false;
+const say = (t) => { if (['REVIEW_READY', 'CHECK_FAILED'].some((k) => t === ED.message(k))) toNotice = true; else toast(t); };
+function showNotice() {
+  if (!toNotice || !ED.view().notice) return; const [r, id] = where();
+  if (r !== 'team' || ['bots', 'blocked'].includes(id) || id.startsWith('bot-')) { location.hash = 'team'; return; }
+  const n = $('#notice'); if (!n) return; toNotice = false; $('#toast').hidden = true; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'center' });
+}
+const ED = makeEditor({ api, changed: () => { draw(); showNotice(); }, say, lost: () => lock(), dialog: (d) => TEAM.dialog(d), closeDialog: (id) => TEAM.dialogGone(id), saved: (op) => { if (op !== 'Delete') readSnap(); } });
+const KIT = { esc, btn, lcd, card, li, warn, empty, led, opts, tabs, fold, D, ED, PROV, face, wide, sheet, head, close: closeSheet, toast, pcOnly, wait2, clock, askBox, need, readWork, redraw: () => draw(), lost: () => lock() };
+const TEAM = makeTeam(KIT), PROJ = makeProjects(KIT);
 const ACT = {
+  ...TEAM.ACT, ...PROJ.ACT, close: closeSheet, undo() { const f = undo; undo = null; $('#toast').hidden = true; f?.(); },
+  async listLoad(k) { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); await (k === 'snap' ? readSnap() : read(k, LISTS[k] + '?fresh=1')); busy = false; toast(k !== 'snap' && ['unavailable', 'unsupported'].includes(D[k]?.state) ? 'ยังต่อ Orca ไม่ได้' : D[k] ? 'อ่านข้อมูลใหม่แล้ว' : 'อ่านไม่ได้ ลองอีกครั้ง'); },
   reread, theme(k) { UI.theme = k; keepUi(); draw(); }, fx() { UI.fx = !UI.fx; keepUi(); draw(); },
   async open(key, n) {
     if (busy) return; busy = true; toast('กำลังเปิดแชตใน Orca');
@@ -189,11 +226,15 @@ const ACT = {
   },
 };
 document.addEventListener('click', (e) => {
+  if (e.target.id === 'sheet') return closeSheet();
   if (e.target.closest('[data-skip]')) { e.preventDefault(); return $('#main').focus(); }
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [f, ...a] = b.dataset.a.split('|'); ACT[f]?.(...a);
 });
 new ResizeObserver(() => { if (!swipe) board(); }).observe($('#main'));
-addEventListener('hashchange', () => { if (landed) { landed--; return; } draw(true); });
+document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target, n = $('#nm', f), v = n.value.trim(); if (!v) return n.focus(); const go = TEAM.FORM[f.dataset.form]; go(v, f); closeSheet(); });
+const filter = (e) => { const k = e.target.dataset?.flt; if (k && !e.isComposing) { PROJ.filter(k, e.target.value); draw(); } };
+document.addEventListener('input', filter); document.addEventListener('compositionend', filter);
+addEventListener('hashchange', () => { if (landed) { landed--; return; } closeSheet(); draw(true); showNotice(); });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (document.documentElement.clientWidth !== lastW) draw(); }, 150); });
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => draw());
 const fonts = Promise.all([500, 600, 700].map((w) => document.fonts.load(`${w} 18px "Chakra Petch"`, 'กA').catch(() => 0)));

@@ -78,6 +78,7 @@ import {
 import { reorderByQuota } from './adapters/autopick';
 import type { OabcLiveReadService } from './oabc-live-read';
 import { oabcBotWork } from './oabc-bot-work';
+import { buildOwnerNames, oabcOwnerLists } from './oabc-owner-view';
 import {
   approvedDisplayLabel,
   botDisplayName,
@@ -4697,6 +4698,67 @@ async function handleOabcBotWorkOpen(ctx: ApiRouteContext): Promise<void> {
 }
 
 /**
+ * The real names behind the opaque ids of `/api/state`, for the signed-in owner
+ * on the PC only: agent and model ids from the owner's own catalog verbatim
+ * (they must go back unchanged in a save), bot and department names through the
+ * owner display gate. Every other response keeps its opaque projection; the save
+ * route still rejects display placeholders and checks the real catalog.
+ */
+async function handleOabcNames(ctx: ApiRouteContext): Promise<void> {
+  if (rejectRemoteBotWork(ctx)) return;
+  const [state, profiles, options] = await Promise.all([
+    departmentsState(ctx),
+    ctx.store.listProfiles(),
+    ctx.store.options().catch(() => null),
+  ]);
+  const projection = buildDepartmentsProjection(state, profiles.flatMap((profile) => Object.keys(profile.departments || {})));
+  await registerAllOutboundIdentifiers(ctx, { profiles });
+  const names = buildOwnerNames({
+    departments: state.sync.departments.map((entry) => ({
+      key: entry.key,
+      // A label the owner wrote (in Orca's department file or here) is shown as
+      // written. A discovered department is only named after its bot, so that
+      // name goes through the same gate as in the snapshot.
+      label: state.config.overrides[entry.key]?.label
+        || (entry.source === 'discovered' ? ownerVisibleDisplayName(entry.label, undefined, entry.key) : entry.label),
+      bot: entry.bot ? ownerVisibleDisplayName(entry.bot, undefined, departmentKey(entry.bot), [entry.key]) : null,
+    })),
+    catalog: asRecord(options?.optionsByProvider),
+    saved: profiles.flatMap((profile) => Object.values(profile.departments || {}).flatMap((dept) => [
+      ...(Array.isArray(dept?.workers) ? dept.workers : []),
+      ...(Array.isArray(dept?.reviewers) ? dept.reviewers : []),
+      ...(Array.isArray(dept?.escalation?.escalationWorkers) ? dept.escalation.escalationWorkers : []),
+    ])),
+    project: {
+      department: projection.safeKey,
+      provider: safeOptionProviderKey,
+      agent: safeAgentLabel,
+      model: safeModelId,
+    },
+  });
+  sendJson(ctx.res, 200, names, { 'cache-control': 'no-store' });
+}
+
+/** Projects registered in Orca: names only, never a folder path. */
+async function handleOabcProjects(ctx: ApiRouteContext): Promise<void> {
+  if (rejectRemoteBotWork(ctx)) return;
+  const list = await oabcOwnerLists(ctx.store, localBotsCliRunner(ctx), ctx.now)
+    .readProjects(ctx.url.searchParams.get('fresh') === '1');
+  sendJson(ctx.res, 200, list, { 'cache-control': 'no-store' });
+}
+
+/** Work the bots closed as done, in their own words. */
+async function handleOabcReports(ctx: ApiRouteContext): Promise<void> {
+  if (rejectRemoteBotWork(ctx)) return;
+  await registerAllOutboundIdentifiers(ctx);
+  const list = await oabcOwnerLists(ctx.store, localBotsCliRunner(ctx), ctx.now).readReports(
+    (bot) => ownerVisibleDisplayName(bot.name, bot.id, departmentKey(bot.name)),
+    ctx.url.searchParams.get('fresh') === '1',
+  );
+  sendJson(ctx.res, 200, list, { 'cache-control': 'no-store' });
+}
+
+/**
  * Authenticated Server-Sent Events feed. Emits `snapshot-changed` with the
  * monotonic revision whenever DATA_DIR changes, plus comment heartbeats. The
  * handler stays open for the life of the connection; `OabcLiveReadService`
@@ -5464,6 +5526,9 @@ export const API_ROUTES: ApiRoute[] = [
   { id: 'oabc-events', method: 'GET', pattern: /^\/api\/oabc\/events$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcEvents(c) },
   { id: 'oabc-bot-work', method: 'GET', pattern: /^\/api\/oabc\/bot-work$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcBotWork(c) },
   { id: 'oabc-bot-work-open', method: 'POST', pattern: /^\/api\/oabc\/bot-work\/open$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcBotWorkOpen(c) },
+  { id: 'oabc-names', method: 'GET', pattern: /^\/api\/oabc\/names$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcNames(c) },
+  { id: 'oabc-projects', method: 'GET', pattern: /^\/api\/oabc\/projects$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcProjects(c) },
+  { id: 'oabc-reports', method: 'GET', pattern: /^\/api\/oabc\/reports$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcReports(c) },
   { id: 'oabc-owner-reauth', method: 'POST', pattern: /^\/api\/oabc\/owner-reauth$/, access: 'auth', loopbackOnly: true, handler: (c) => handleOabcOwnerReauth(c) },
   oabcWriteRoute('oabc-write-preview', 'POST', /^\/api\/oabc\/write\/preview$/, handleOabcWritePreview),
   oabcWriteRoute('oabc-write-confirm', 'POST', /^\/api\/oabc\/write\/confirm$/, handleOabcWriteConfirm),

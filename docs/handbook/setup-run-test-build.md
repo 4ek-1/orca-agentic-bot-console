@@ -173,7 +173,7 @@ npm test
 
 `npm test` รัน `build:test` (compile ทุกอย่างรวมเทสต์ไปที่ `dist-test/`) แล้วรัน
 `npm run build` ซึ่ง **ลบทั้ง `dist/`** (`scripts/clean-dist.mjs`), compile ใหม่ทั้งหมด และ
-รัน `scripts/verify-production-dist.mjs` ก่อน `node --test` กับ 49 ไฟล์
+รัน `scripts/verify-production-dist.mjs` ก่อน `node --test` กับ 52 ไฟล์
 ใน `dist-test/`: `bots-path-guard.test.js`, `suite-temp-guard.test.js`, `build-artifacts.test.js`, `brand-assets.test.js`, `app.test.js`, `store.test.js`,
 `adapters/adapters.test.js`, `server-v2.test.js`, `proxy-matrix.test.js`, `startup-active-guard.test.js`, `backup-export-uuid.test.js`,
 `quota-policy.test.js`, `quota-read-cap.test.js`, `oabc-store.test.js`, `oabc-rules-render.test.js`, `oabc-rules-store.test.js`, `oabc-rules-target.test.js`, `oabc-foundations.test.js`,
@@ -189,7 +189,7 @@ npm test
 `oabc-sse-watcher-evidence.test.js`, `oabc-fs-evidence.test.js`, `oabc-browser-evidence.test.js`,
 `oabc-g2-adapter-browser.test.js`, `oabc-activate-race.test.js`, `suite-temp-cleanup.test.js`, `test-child-processes.test.js`,
 `oabc-path-guard.test.js`
-และ `tools/oabc-visual-cleanup.test.mjs` (รวมเป็น 52 ไฟล์; ไฟล์ใหม่คือ `oabc-bot-work.test.js`)
+และ `tools/oabc-visual-cleanup.test.mjs` (รวมเป็น 53 ไฟล์; ไฟล์ใหม่คือ `oabc-bot-work.test.js` และ `oabc-owner-view.test.js`)
 (full run ที่บันทึกไว้ใน `full-run-b2-merge.log`: 1931 tests, 1908 pass, 0 fail, 23 skipped;
 หลัง Part F UI merge บันทึกไว้ใน `full-run-f1-merge.log`: `npm run build`/dist verifier ผ่าน,
 `npm test` ได้ 1942 pass, 1 fail — `dist-test/oabc-foundations.test.js:678` (`withProcessLock`
@@ -537,17 +537,18 @@ OABC stores ด้วย `npm run test:oabc-store`, OABC foundations ด้ว�
 `build-artifacts` และ `scripts/verify-production-dist.mjs` ใช้ allowlist เดียวกันจาก
 `scripts/artifact-rules.mjs`:
 
-- production `dist/` ต้องมีไฟล์ครบ 49 ไฟล์และ directory `adapters/` เท่านั้น; ไฟล์หรือ
+- production `dist/` ต้องมีไฟล์ครบ 51 ไฟล์และ directory `adapters/` เท่านั้น; ไฟล์หรือ
   directory ที่เกินมา, ไฟล์ที่หายไป, symlink/junction/reparse point, entry ชนิดอื่น และไฟล์ที่อ่าน
   ไม่ได้ ทำให้ตรวจล้มเหลวทันที (fail closed) — รายการคือ
   `adapters/{autopick,departments,orca-cli,quota,remote-access}.js`,
   `{app,migration,oabc-archive-index,oabc-backup-acl,oabc-backup-folder,oabc-backup-notify,oabc-backup-restore,oabc-backup-retention-run,oabc-backup-retention,
   oabc-backup-schedule,oabc-backup-settings,oabc-backup,oabc-bot-recovery,oabc-bot-work,oabc-bot-write,oabc-feature-flags,oabc-git-guard,oabc-live-read,oabc-locks,oabc-operations,
+  oabc-owner-view,
   oabc-path-guard,oabc-rules-conflicts,oabc-rules-render,oabc-rules-skills,oabc-rules-store,oabc-rules-target,oabc-scaffold-apply,
   oabc-scaffold-ignore-git,oabc-secret-approvals,oabc-settings-tools,oabc-store,oabc-write-routes,oabc-write,path-containment,policy,quota-policy,
   rate-limit,remote-access,reset-password-cli,routes,server-v2,server,store,types,unicode-case-fold}.js`
-- `public/` ต้องมี 39 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
-  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,kit,logo}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
+- `public/` ต้องมี 42 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
+  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,edit,kit,logo,projects,team}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
   `oabc-home-preview.json`,
   `components/{blocked-panel,choice-list,department-card,departments-panel,
   pairing-modal,profile-editor-state,qr-svg,quota-strip,render-gate,settings-panel}.js` และ OABC brand/font ชุด

@@ -9140,6 +9140,30 @@ function routeFixtures(profileId: string): Record<string, RouteFixture> {
       },
       validateError: errorShape(),
     },
+    'oabc-names': {
+      method: 'GET', pathname: '/api/oabc/names',
+      validateOk: (parsed, where) => {
+        assertExactKeys(parsed, where, ['schemaVersion', 'departments', 'providers', 'retired']);
+        for (const entry of Object.values(parsed.departments)) assertExactKeys(entry, `${where}.departments[]`, ['label', 'bot']);
+        for (const entry of Object.values(parsed.providers)) assertExactKeys(entry, `${where}.providers[]`, ['id', 'agents', 'models']);
+      },
+      validateError: errorShape(),
+    },
+    'oabc-projects': {
+      method: 'GET', pathname: '/api/oabc/projects',
+      validateOk: (parsed, where) => {
+        assertExactKeys(parsed, where, ['schemaVersion', 'observedAt', 'state', 'projects', 'truncated']);
+        for (const entry of parsed.projects) assertExactKeys(entry, `${where}.projects[]`, ['id', 'name', 'kind']);
+      },
+      validateError: errorShape(),
+    },
+    'oabc-reports': {
+      method: 'GET', pathname: '/api/oabc/reports',
+      validateOk: (parsed, where) => {
+        assertExactKeys(parsed, where, ['schemaVersion', 'observedAt', 'state', 'reports', 'unread', 'truncated']);
+      },
+      validateError: errorShape(),
+    },
     'oabc-bot-work-open': {
       method: 'POST', pathname: '/api/oabc/bot-work/open', body: { key: 'ask_0000000000000000' }, expectNotFound: true,
       validateOk: (parsed, where) => assertExactKeys(parsed, where, ['ok']),
@@ -11709,12 +11733,12 @@ test('M-1: OABC live snapshot and SSE are direct-loopback only and revocation cl
   const base = await start(store, { remote: 'tailscale-funnel' });
   const desktop = await setupPassword(base);
   const phone = await pairPhone(base, desktop, 'M1 phone');
-  for (const id of ['oabc-snapshot', 'oabc-bot-work', 'oabc-bot-work-open', 'oabc-events']) {
+  for (const id of ['oabc-snapshot', 'oabc-bot-work', 'oabc-bot-work-open', 'oabc-names', 'oabc-projects', 'oabc-reports', 'oabc-events']) {
     const route = API_ROUTES.find((entry) => entry.id === id);
     assert.ok(route, id);
     assert.equal(route.loopbackOnly, true, `${id} must be loopbackOnly`);
   }
-  for (const pathname of ['/api/oabc/snapshot', '/api/oabc/bot-work', '/api/oabc/events']) {
+  for (const pathname of ['/api/oabc/snapshot', '/api/oabc/bot-work', '/api/oabc/names', '/api/oabc/projects', '/api/oabc/reports', '/api/oabc/events']) {
     const remote = await fetch(`${base}${pathname}`, {
       headers: { ...proxyHeaders, authorization: `Bearer ${phone}` },
     });

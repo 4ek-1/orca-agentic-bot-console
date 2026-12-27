@@ -101,12 +101,12 @@ interface RawRead {
   bots: RawBotWork[];
 }
 
-function record(value: unknown): Record<string, unknown> | null {
+export function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
 /** One bounded line or paragraph: no control or bidi-override characters, never longer than `max`. */
-function text(value: unknown, max: number): string {
+export function text(value: unknown, max: number): string {
   if (typeof value !== 'string') return '';
   const clean = value
     .replace(/\r\n?/g, '\n')
@@ -116,7 +116,7 @@ function text(value: unknown, max: number): string {
   return points.length > max ? `${points.slice(0, max - 1).join('').trimEnd()}…` : clean;
 }
 
-function timestamp(value: unknown): number | null {
+export function timestamp(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 8.64e15 ? value : null;
 }
 
@@ -190,7 +190,7 @@ export function parseBotItems(payload: unknown): { items: RawItem[]; more: boole
 }
 
 /** True when this Orca is too old (or too new) to know the item command. */
-function isUnknownCommand(error: unknown): boolean {
+export function isUnknownCommand(error: unknown): boolean {
   const failure = record(error);
   const words = [failure?.message, failure?.stdout, failure?.stderr].filter((part) => typeof part === 'string').join('\n');
   return /unknown (command|option|flag)/i.test(words);
@@ -211,7 +211,7 @@ async function readBot(runner: CliRunner, bot: DiscoveredBot): Promise<RawBotWor
   }
 }
 
-async function mapLimited<T, R>(values: readonly T[], limit: number, run: (value: T) => Promise<R>): Promise<R[]> {
+export async function mapLimited<T, R>(values: readonly T[], limit: number, run: (value: T) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(values.length);
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(limit, values.length) }, async () => {

@@ -252,7 +252,7 @@ Gate 0 ตรวจคำขอ loopback ที่มี proxy header ก่อ�
 ### 6.1.1 ตัวรันคำสั่งสองตัว
 
 - `ctx.cliRunner` ใช้กับการเข้าถึงระยะไกล นอกตัวติดตั้งจริงเป็นตัวปลอมเสมอ จึงแตะ Tailscale/Cloudflare ไม่ได้.
-- `ctx.localCliRunner` (`resolveLocalReadCliRunner`) ใช้อ่าน Orca ในเครื่องเท่านั้น: `bot list`, `account list`.
+- `ctx.localCliRunner` (`resolveLocalReadCliRunner`) ใช้อ่าน Orca ในเครื่องเท่านั้น: `bot list`, `account list`, `bot item list`, `repo list`.
   รุ่นทดลองจึงเห็นบอทและโควตาจริง ส่วน test/dev harness ยังใช้ตัวปลอม. ห้ามส่งตัวนี้ให้โค้ดการเข้าถึงระยะไกล.
 
 ### 6.2 งานของบอท (`/api/oabc/bot-work`)
@@ -262,6 +262,15 @@ Gate 0 ตรวจคำขอ loopback ที่มี proxy header ก่อ�
 - ข้อความถูกจำกัดความยาวและตัด control/bidi character; หน้าเว็บต้องผ่าน `esc()` หรือวาดเป็นพิกเซล ห้ามใส่เป็น HTML.
 - raw bot id และ chat id ไม่ออกจากเซิร์ฟเวอร์ `open` รับเฉพาะ key จากการอ่านล่าสุด และ chat id ที่ขึ้นต้นเหมือน flag ถูกทิ้ง.
 - OABC ไม่ส่งคำตอบแทนเจ้าของ: Orca รับคำตอบในแอปของ Orca เท่านั้น. ห้ามเพิ่มทางลัดเพื่อตอบแทน.
+
+### 6.3 ชื่อจริง โปรเจกต์ และรายงาน (`/api/oabc/{names,projects,reports}`)
+
+- ทั้งสามเส้นทางอ่านอย่างเดียว ใช้ได้เฉพาะเจ้าของที่ล็อกอินบน PC (direct loopback) มือถือและ proxy ได้ `403 PC_ONLY_ACTION`;
+  ตอบ `no-store`, ไม่เก็บลงดิสก์ ไม่ลง log.
+- `names` เป็นข้อยกเว้นเดียวที่ส่ง agent id และ model id ของ catalog ตามจริง เพราะเจ้าของต้องแยกรุ่นออก และค่าที่บันทึกต้องกลับไปตรงตัว.
+  `/api/state`, snapshot, error, export และคำตอบอื่นยังเป็น id ทึบเหมือนเดิม. raw bot id และ raw department key ไม่ออกไปในเส้นทางนี้.
+- route บันทึกโปรไฟล์ไม่ได้ผ่อนกฎ: ยังปฏิเสธ placeholder และตรวจทุกค่ากับ catalog จริง. id ทึบที่ตรงกับของจริงสองตัวหน้าเว็บจะไม่เดา และไม่ให้บันทึก.
+- `projects` ส่งแค่ชื่อและชนิด ไม่ส่ง path แม้ไม่มีชื่อ. ข้อความปิดงานใน `reports` เป็นข้อความอิสระจากบอท ต้องผ่าน `esc()`.
 
 ## 7. Backup
 

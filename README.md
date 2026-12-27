@@ -197,7 +197,7 @@ durable transaction journal และรายงาน rollback/`absent` — �
 `DATA_DIR=<folder> node dist/oabc-rules-store.js [--check|--dry-run|--apply|--restore <backupId>]`
 (ค่าเริ่มต้น report-only, sanitized JSON; ยังไม่มี HTTP route หรือ UI) โดย flag ทั้ง 11 ตัวยัง **default OFF**.
 ข้อจำกัดที่เหลือ: native Windows toast delivery ยังไม่ผูก,
-scheduler/notify ring ยังอยู่ในหน่วยความจำ, และ route ทั้งหมด 48 เส้นทาง / `test:all` 52 ไฟล์
+scheduler/notify ring ยังอยู่ในหน่วยความจำ, และ route ทั้งหมด 51 เส้นทาง / `test:all` 53 ไฟล์
 (51 `dist-test` + `tools/oabc-visual-cleanup.test.mjs`). รายละเอียดทั้งหมดอยู่ใน `docs/handbook/known-issues.md`
 และ `docs/handbook/architecture.md`.
 

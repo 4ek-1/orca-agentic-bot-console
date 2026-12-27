@@ -196,11 +196,11 @@ test('the new page loads only its own files and stays apart from the old page', 
   const page = await readFile('public/next.html', 'utf8');
   const sources = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(sources.includes('/next/app.js') && sources.includes('/next/style.css'));
-  for (const source of sources) assert.match(source, /^(\/(next|assets)\/|\/favicon\.ico$|#)/, source);
+  for (const source of sources) assert.match(source, /^(\/(next|assets)\/|\/components\/profile-editor-state\.js$|\/favicon\.ico$|#)/, source);
   assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/, 'the CSP blocks inline script');
-  for (const file of ['app.js', 'art.js', 'kit.js', 'logo.js', 'style.css']) {
+  for (const file of ['app.js', 'art.js', 'edit.js', 'kit.js', 'logo.js', 'projects.js', 'style.css', 'team.js']) {
     assert.doesNotMatch(await readFile(`public/next/${file}`, 'utf8'), /https?:\/\/(?!www\.w3\.org\/)/, `${file} calls nothing outside`);
   }
   const old = await readFile('public/index.html', 'utf8');
-  assert.doesNotMatch(old, /\/next/, 'the page in use is unchanged in round 1');
+  assert.doesNotMatch(old, /\/next/, 'the page in use does not link to the new one yet');
 });
