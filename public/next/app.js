@@ -140,7 +140,8 @@ const waitN = () => (far() ? D.phone?.waiting || 0 : asks().length);
 const navHtml = (r) => { const n = waitN(); return NAV.map(([h, t, ic]) => { const on = r === h; return `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${I(ic, on ? 'ink' : 'white', 2)}<span>${t}</span>${h === 'home' && n ? `<span class="n" aria-label="${tr('รอ {0} เรื่อง', n)}">${n}</span>` : ''}</a>`; }).join(''); };
 // วาดเมนูล่างใหม่เฉพาะเมื่อเปลี่ยนจริง ไม่งั้นการแตะที่คาบเกี่ยวกับการวาดจะหาย
 let tabKey = ''; const fillTabs = (r) => { const k = [r, NAV.length, waitN(), pal.pcb, document.fonts.status].join(); if (k !== tabKey) { tabKey = k; fill($('#tabs'), navHtml(r)); } };
-const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหลัก')}">${MARK(1.25)}<span>${[['Orca Agentic', 17], ['Bot Console', 18]].map(([t, size]) => PX(t, 'white', 1.5, VW() - 120, size, 700, 'shade')).join('')}</span></a>`;
+// จอแคบ: โลโก้ชิดซ้าย ชื่อโปรแกรมบรรทัดเดียวขนาดพอดีกับช่องที่เหลือ จบที่ขอบขวาของจอดิจิตอล
+const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหลัก')}">${MARK(1.25)}<span>${PX('Orca Agentic Bot Console', 'white', 1.25, 900, Math.max(12, Math.min(22, Math.floor((document.body.clientWidth - 98) / 15.7))), 700, 'shade')}</span></a>`;
 const stamp = () => { const s = { work: (far() ? D.phone : D.work)?.observedAt, quota: D.quota?.fetchedAt }; $$('[data-at]').forEach((e) => { const t = clock(s[e.dataset.at]); e.textContent = t ? tr('อ่านเมื่อ {0}', t) : ''; }); };
 let lastW = 0;
 function draw(top) {

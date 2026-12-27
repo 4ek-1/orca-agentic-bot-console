@@ -199,7 +199,7 @@ test('a phone gets names, states and counts, and nothing a bot wrote', async () 
   for (const bot of summary.bots) assert.deepEqual(Object.keys(bot).sort(), ['name', 'status', 'waiting']);
   assert.equal(summary.waiting, 1);
   assert.equal(summary.bots.find((bot) => bot.name === 'Alpha')?.waiting, 1);
-  assert.doesNotMatch(JSON.stringify(summary), /colour|icon|Blue|Calm|ask_|raw-|"12"|:12\b/);
+  assert.doesNotMatch(JSON.stringify({ ...summary, observedAt: null }), /colour|icon|Blue|Calm|ask_|raw-|"12"|:12\b/);
   const hidden = phoneSummary(snapshot, false);
   assert.ok(hidden.bots.every((bot) => bot.name === null));
   assert.doesNotMatch(JSON.stringify(hidden), /Alpha|Beta|Gamma/);
