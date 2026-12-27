@@ -19,7 +19,7 @@ button,select,input{font:inherit;color:inherit;border-radius:0}button{background
 .row{display:flex;align-items:center;gap:10px}.g{flex:1;min-width:0;overflow-wrap:anywhere}.m{color:var(--mute);font-size:15px;line-height:1.38}.m a,.lk{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 .lk{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px}.lks{display:flex;flex-wrap:wrap;gap:0 18px}
 /* หัวจอมือถือ */
-.top{padding:12px 13px 0}.top a{display:grid;grid-template-columns:57.5px 1fr;align-items:center;justify-items:end;text-decoration:none}.top a span{padding-top:5px}@media(min-width:560px){.top a{grid-template-columns:57.5px 1fr 57.5px;justify-items:center}}.top .g{min-width:0}
+.top{padding:12px 13px 0}.top a{display:flex;align-items:flex-end;gap:7px;text-decoration:none}.top a span{flex:1;max-width:350px;display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:-2px}@media(min-width:343px){.top a span{margin-bottom:-3.5px}}@media(min-width:372px){.top a span{margin-bottom:-4.5px}}@media(min-width:420px){.top a span{margin-bottom:-5.5px}}.top .g{min-width:0}
 .tag{background:var(--cream);color:var(--ink);border:2px solid var(--line);padding:0 10px;font-size:14px;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:7px;box-shadow:inset 2px 2px 0 #fffdf7,inset -2px -2px 0 #d8d2c4}
 main{display:block;outline:0;padding-bottom:128px}
 /* จอ LCD */
