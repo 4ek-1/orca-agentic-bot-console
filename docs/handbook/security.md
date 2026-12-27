@@ -316,6 +316,7 @@ Gate 0 ตรวจคำขอ loopback ที่มี proxy header ก่อ�
 ## 8. หลักทั่วไป
 
 - เซิร์ฟเวอร์ bind `127.0.0.1` เสมอในทุกโหมด; ห้าม bind `0.0.0.0`
+- บน Windows ทุกคำสั่ง CLI ตรวจ reparse point ของตัวโปรแกรม โฟลเดอร์ระบบ และทุกโฟลเดอร์ใน PATH ของ child ใหม่ทุกครั้งก่อนเริ่ม ด้วย PowerShell ครั้งเดียวแบบ async (`withReparseAnswers` + `probeWindowsReparsePointsAsync`). คำตอบใช้กับคำสั่งนั้นคำสั่งเดียว ห้ามเก็บไว้ใช้ซ้ำ, การตรวจ link/ชนิดไฟล์/realpath ทำซ้ำหลังได้คำตอบ, และตรวจไม่ได้ = ไม่รัน (fail closed).
 - คำสั่ง CLI ฝั่ง Node (`src/adapters/orca-cli.ts`) ใช้ `execFile` (ไม่มี shell string) และมี timeout
   (ยกเว้น `cloudflared` แบบ background ที่ใช้ `startupTimeoutMs` แล้วรันต่อเนื่องจนสั่งหยุด);
   ฝั่ง Rust ใช้ `std::process::Command` โดยตรง (ไม่ผ่าน shell; `node --version` ใน `query_node_version`

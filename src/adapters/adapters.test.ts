@@ -14,6 +14,7 @@ import {
   parseLocalBotList,
   resolveOrcaCliExecutable,
   sanitizedCliEnv,
+  withReparseAnswers,
   type CliRunOptions,
   type CliRunner,
   type CliRunResult,
@@ -1713,7 +1714,14 @@ test('defaultCliRunner เรียก trusted orca path และส่ง chil
   const originalExecFile = childProcessModule.execFile;
   let capturedFile = '';
   let capturedEnv: Record<string, string | undefined> = {};
+  let probes = 0;
   childProcessModule.execFile = (file: string, _args: string[], callOptions: { env?: Record<string, string | undefined> }, callback: any) => {
+    const asked = callOptions?.env?.OABC_REPARSE_PROBE_PATHS;
+    if (asked !== undefined) {
+      probes += 1;
+      callback(null, (JSON.parse(asked) as string[]).map(() => '0').join('\r\n'), '');
+      return {};
+    }
     capturedFile = file;
     capturedEnv = { ...(callOptions?.env ?? {}) };
     if (typeof callback === 'function') callback(null, '{"ok":true,"result":{"bots":[]}}', '');
@@ -1727,6 +1735,7 @@ test('defaultCliRunner เรียก trusted orca path และส่ง chil
     const result = await defaultCliRunner('orca', ['bot', 'list', '--json']);
     assert.match(result.stdout, /"bots":\[\]/);
     assert.equal(capturedFile.toLowerCase(), installed.toLowerCase());
+    assert.equal(probes, 1, 'one PowerShell call covers the executable, the system root and PATH');
     assert.equal(String(capturedEnv.PATH).toLowerCase().includes('poison'), false);
     assert.equal(String(capturedEnv.PATH).toLowerCase().includes(path.join('programs', 'orca').toLowerCase()), true);
   } finally {
@@ -1740,6 +1749,40 @@ test('defaultCliRunner เรียก trusted orca path และส่ง chil
     if (previousPath === undefined) delete process.env.PATH;
     else process.env.PATH = previousPath;
   }
+});
+
+test('withReparseAnswers asks once for everything, asks again for new paths and never keeps answers', async () => {
+  const asked: string[][] = [];
+  const probe = async (paths: readonly string[]): Promise<boolean[]> => {
+    asked.push([...paths]);
+    return paths.map((entry) => !entry.includes('bad'));
+  };
+  const allClean = (verdicts: boolean[] | null): boolean => verdicts !== null && verdicts.every(Boolean);
+  const pick = (names: string[]) => (check: (paths: readonly string[]) => boolean[] | null): string | null => {
+    const extra = check(['root', 'dir']);
+    const found = names.find((name) => allClean(check(['root', name])));
+    return allClean(extra) && found ? found : null;
+  };
+  assert.equal(await withReparseAnswers(pick(['one', 'two']), probe), 'one');
+  assert.deepEqual(asked, [['root', 'dir', 'one']]);
+  asked.length = 0;
+  assert.equal(await withReparseAnswers(pick(['bad-one', 'two']), probe), 'two', 'a refused path is not used');
+  assert.deepEqual(asked, [['root', 'dir', 'bad-one'], ['two']], 'every command asks afresh');
+});
+
+test('withReparseAnswers fails closed when the probe fails, answers short, or the paths never settle', async () => {
+  const evaluate = (check: (paths: readonly string[]) => boolean[] | null): boolean => (
+    check(['a', 'b'])?.every(Boolean) ?? false
+  );
+  assert.equal(await withReparseAnswers(evaluate, async () => null), false);
+  assert.equal(await withReparseAnswers(evaluate, async () => [true]), false);
+  assert.equal(await withReparseAnswers(evaluate, async () => [true, true]), true);
+  let turn = 0;
+  const restless = (check: (paths: readonly string[]) => boolean[] | null): boolean => {
+    turn += 1;
+    return check([`path-${turn}`])?.every(Boolean) ?? false;
+  };
+  assert.equal(await withReparseAnswers(restless, async (paths) => paths.map(() => true)), false);
 });
 
 test('defaultCliRunner ปฏิเสธ orca เมื่อไม่มี trusted install โดยไม่ใช้ PATH', async (t) => {

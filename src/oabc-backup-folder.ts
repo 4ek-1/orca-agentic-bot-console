@@ -474,18 +474,16 @@ export function windowsSystemChildEnvironment(
     ...extra,
   };
 }
-/**
- * Probes Windows `FILE_ATTRIBUTE_REPARSE_POINT` for every supplied local path
- * with the trusted, sanitized PowerShell executable. Returns one boolean per
- * path (`true` means the path positively has no ReparsePoint attribute) or
- * `null` when the probe cannot be performed safely (missing/invalid trusted
- * PowerShell, invalid path list, spawn failure, timeout or malformed output).
- * Callers must treat `null` and `false` as fail-closed.
- */
-export function probeWindowsReparsePoints(
+interface ReparseProbeCall {
+  readonly file: string;
+  readonly args: string[];
+  readonly options: { env: NodeJS.ProcessEnv; encoding: 'utf8'; timeout: number; windowsHide: true };
+}
+/** The one PowerShell call that answers for `paths`, or `null` when it cannot be made safely. */
+function reparseProbeCall(
   paths: readonly string[],
-  options: WindowsPowerShellTrustOptions = {},
-): boolean[] | null {
+  options: WindowsPowerShellTrustOptions,
+): ReparseProbeCall | null {
   if (process.platform !== 'win32') return null;
   if (!Array.isArray(paths) || paths.length === 0) return null;
   for (const entry of paths) {
@@ -507,28 +505,71 @@ export function probeWindowsReparsePoints(
     '  } catch { Microsoft.PowerShell.Utility\\Write-Output "1" }',
     '}',
   ].join('; ');
-  try {
-    const output = execFileSync(trusted.path, [
-      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script,
-    ], {
+  return {
+    file: trusted.path,
+    args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+    options: {
       env: windowsSystemChildEnvironment(trusted.systemRoot, { OABC_REPARSE_PROBE_PATHS: JSON.stringify(paths) }),
       encoding: 'utf8',
       timeout: 5_000,
       windowsHide: true,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const lines = String(output).split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
-    if (lines.length !== paths.length) return null;
-    const verdicts: boolean[] = [];
-    for (const line of lines) {
-      if (line === '0') verdicts.push(true);
-      else if (line === '1') verdicts.push(false);
-      else return null;
-    }
-    return verdicts;
+    },
+  };
+}
+/** One `0` (clean) or `1` line per path; anything else means no verdict at all. */
+function parseReparseProbeOutput(output: string, count: number): boolean[] | null {
+  const lines = output.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+  if (lines.length !== count) return null;
+  const verdicts: boolean[] = [];
+  for (const line of lines) {
+    if (line === '0') verdicts.push(true);
+    else if (line === '1') verdicts.push(false);
+    else return null;
+  }
+  return verdicts;
+}
+/**
+ * Probes Windows `FILE_ATTRIBUTE_REPARSE_POINT` for every supplied local path
+ * with the trusted, sanitized PowerShell executable. Returns one boolean per
+ * path (`true` means the path positively has no ReparsePoint attribute) or
+ * `null` when the probe cannot be performed safely (missing/invalid trusted
+ * PowerShell, invalid path list, spawn failure, timeout or malformed output).
+ * Callers must treat `null` and `false` as fail-closed.
+ */
+export function probeWindowsReparsePoints(
+  paths: readonly string[],
+  options: WindowsPowerShellTrustOptions = {},
+): boolean[] | null {
+  const call = reparseProbeCall(paths, options);
+  if (!call) return null;
+  try {
+    const output = execFileSync(call.file, call.args, { ...call.options, stdio: ['ignore', 'pipe', 'ignore'] });
+    return parseReparseProbeOutput(String(output), paths.length);
   } catch {
     return null;
   }
+}
+/**
+ * The same probe with the same fail-closed answers, without stopping the
+ * server while PowerShell starts. Use it wherever the caller can wait.
+ */
+export function probeWindowsReparsePointsAsync(
+  paths: readonly string[],
+  options: WindowsPowerShellTrustOptions = {},
+): Promise<boolean[] | null> {
+  const call = reparseProbeCall(paths, options);
+  if (!call) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const child = execFile(call.file, call.args, call.options, (error, stdout) => {
+        resolve(error ? null : parseReparseProbeOutput(String(stdout), paths.length));
+      });
+      // Windows PowerShell can wait on an open stdin pipe.
+      child.stdin?.end();
+    } catch {
+      resolve(null);
+    }
+  });
 }
 export function windowsPathsContainNoReparsePoints(paths: readonly string[]): boolean {
   if (process.platform !== 'win32') return true;

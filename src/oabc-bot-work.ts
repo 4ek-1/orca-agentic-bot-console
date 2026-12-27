@@ -21,8 +21,8 @@ const MAX_BOTS = 40;
 const MAX_ASKS = 50;
 const MAX_QUESTIONS = 6;
 const MAX_OPTIONS = 8;
-/** Orca commands do not run faster side by side on Windows; two keep the first answers early. */
-const PARALLEL_READS = 2;
+/** Most of a command is waiting for other processes, so a few side by side finish sooner. */
+const PARALLEL_READS = 4;
 const ITEM_TIMEOUT_MS = 8_000;
 /** A page reload right after another one reuses the same answer. */
 const CACHE_MS = 5_000;

@@ -8,7 +8,7 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { probeWindowsReparsePoints, windowsPathsContainNoReparsePoints } from '../oabc-backup-folder';
+import { probeWindowsReparsePoints, probeWindowsReparsePointsAsync } from '../oabc-backup-folder';
 
 const WINDOWS_DRIVE_QUALIFIED = /^[A-Za-z]:[\\/]/;
 // Explicit minimal child environment allowlist: only runtime basics, user
@@ -33,6 +33,15 @@ type TrustedPathInspection =
   | { readonly ok: true; readonly path: string; readonly windowsComponents: readonly string[] }
   | { readonly ok: false; readonly reason: 'missing' | 'unsafe' };
 
+/** Answers for the reparse-point attribute of each path; `null` means "could not check". */
+export type ReparseCheck = (paths: readonly string[]) => boolean[] | null;
+
+/** `null` and `false` both fail closed. */
+function reparseClean(paths: readonly string[], check: ReparseCheck): boolean {
+  const verdicts = check(paths);
+  return verdicts !== null && verdicts.length === paths.length && verdicts.every((clean) => clean === true);
+}
+
 interface InspectedTrustedDirectory {
   readonly path: string;
   readonly windowsComponents: readonly string[];
@@ -51,6 +60,7 @@ function inspectTrustedAbsolutePath(
   target: string,
   expected: 'file' | 'directory',
   verifyWindowsReparse = true,
+  check: ReparseCheck = probeWindowsReparsePoints,
 ): TrustedPathInspection {
   if (typeof target !== 'string' || target.length === 0) return { ok: false, reason: 'unsafe' };
   if (process.platform === 'win32') {
@@ -92,7 +102,7 @@ function inspectTrustedAbsolutePath(
     const same = process.platform === 'win32' ? real.toLowerCase() === resolved.toLowerCase() : real === resolved;
     if (!same) return { ok: false, reason: 'unsafe' };
     if (verifyWindowsReparse && process.platform === 'win32') {
-      if (!windowsPathsContainNoReparsePoints(windowsComponents)) return { ok: false, reason: 'unsafe' };
+      if (!reparseClean(windowsComponents, check)) return { ok: false, reason: 'unsafe' };
     }
     return { ok: true, path: resolved, windowsComponents };
   } catch (error) {
@@ -126,15 +136,14 @@ function inspectWindowsRootRaw(rawValue: unknown): InspectedTrustedDirectory | n
  * against a same-user process requires a protected startup environment or
  * installation.
  */
-function validatedWindowsRoot(_env: NodeJS.ProcessEnv, rawValue: unknown): string | null {
+function validatedWindowsRoot(rawValue: unknown, check: ReparseCheck): string | null {
   const inspected = inspectWindowsRootRaw(rawValue);
   if (!inspected) return null;
-  if (process.platform === 'win32'
-    && !windowsPathsContainNoReparsePoints(inspected.windowsComponents)) return null;
+  if (process.platform === 'win32' && !reparseClean(inspected.windowsComponents, check)) return null;
   return inspected.path;
 }
 
-function windowsEnvironmentPath(env: NodeJS.ProcessEnv): string[] {
+function windowsEnvironmentPath(env: NodeJS.ProcessEnv, check: ReparseCheck): string[] {
   const candidates: string[] = [];
   const rawSystemRoot = typeof env.SystemRoot === 'string' && env.SystemRoot.length > 0
     ? env.SystemRoot
@@ -183,7 +192,7 @@ function windowsEnvironmentPath(env: NodeJS.ProcessEnv): string[] {
       uniqueComponents.push(component);
     }
   }
-  const verdicts = probeWindowsReparsePoints(uniqueComponents);
+  const verdicts = check(uniqueComponents);
   if (verdicts === null) return [];
   const result: string[] = [];
   for (const dir of inspectedDirs) {
@@ -196,8 +205,8 @@ function windowsEnvironmentPath(env: NodeJS.ProcessEnv): string[] {
   return result;
 }
 
-function trustedCliSearchDirs(env: NodeJS.ProcessEnv): string[] {
-  if (process.platform === 'win32') return windowsEnvironmentPath(env);
+function trustedCliSearchDirs(env: NodeJS.ProcessEnv, check: ReparseCheck): string[] {
+  if (process.platform === 'win32') return windowsEnvironmentPath(env, check);
   const dirs: string[] = [];
   const seen = new Set<string>();
   for (const dir of ['/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin', '/opt/homebrew/bin']) {
@@ -231,11 +240,11 @@ function orcaCliCandidatePaths(env: NodeJS.ProcessEnv): string[] {
   return candidates;
 }
 
-function inspectOrcaCliCandidate(candidate: string):
+function inspectOrcaCliCandidate(candidate: string, check: ReparseCheck):
   | { readonly ok: true; readonly path: string }
   | { readonly ok: false; readonly reason: 'cli-missing' | 'cli-unsafe' } {
   if (process.platform === 'win32' && !/\.exe$/i.test(candidate)) return { ok: false, reason: 'cli-unsafe' };
-  const inspected = inspectTrustedAbsolutePath(candidate, 'file');
+  const inspected = inspectTrustedAbsolutePath(candidate, 'file', true, check);
   if (!inspected.ok) {
     return { ok: false, reason: inspected.reason === 'missing' ? 'cli-missing' : 'cli-unsafe' };
   }
@@ -256,10 +265,13 @@ function inspectOrcaCliCandidate(candidate: string):
  * standard machine install locations are considered, and any symlink or
  * redirected candidate fails closed.
  */
-export function resolveOrcaCliExecutable(env: NodeJS.ProcessEnv = process.env): OrcaCliExecutableResolution {
+export function resolveOrcaCliExecutable(
+  env: NodeJS.ProcessEnv = process.env,
+  check: ReparseCheck = probeWindowsReparsePoints,
+): OrcaCliExecutableResolution {
   let unsafe = false;
   for (const candidate of orcaCliCandidatePaths(env)) {
-    const inspected = inspectOrcaCliCandidate(candidate);
+    const inspected = inspectOrcaCliCandidate(candidate, check);
     if (inspected.ok) return inspected;
     if (inspected.reason === 'cli-unsafe') unsafe = true;
   }
@@ -274,7 +286,10 @@ export function resolveOrcaCliExecutable(env: NodeJS.ProcessEnv = process.env): 
  * rather than copied from the inherited environment. See the startup-root
  * trust boundary comment on `validatedWindowsRoot`.
  */
-export function sanitizedCliEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+export function sanitizedCliEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  check: ReparseCheck = probeWindowsReparsePoints,
+): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {};
   const isWindows = process.platform === 'win32';
   for (const [key, value] of Object.entries(env)) {
@@ -289,7 +304,7 @@ export function sanitizedCliEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.Pr
     const rawSystemRoot = typeof env.SystemRoot === 'string' && env.SystemRoot.length > 0
       ? env.SystemRoot
       : env.WINDIR;
-    const systemRoot = validatedWindowsRoot(env, rawSystemRoot);
+    const systemRoot = validatedWindowsRoot(rawSystemRoot, check);
     if (systemRoot) {
       const system32 = path.win32.join(systemRoot, 'System32');
       result.SystemRoot = systemRoot;
@@ -300,15 +315,15 @@ export function sanitizedCliEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.Pr
       result.OS = 'Windows_NT';
     }
   }
-  result.PATH = trustedCliSearchDirs(env).join(path.delimiter);
+  result.PATH = trustedCliSearchDirs(env, check).join(path.delimiter);
   return result;
 }
 
-function resolveRunnerExecutable(file: string):
+function resolveRunnerExecutable(file: string, check?: ReparseCheck):
   | { readonly ok: true; readonly file: string }
   | { readonly ok: false; readonly error: Error } {
   if (file !== 'orca') return { ok: true, file };
-  const resolved = resolveOrcaCliExecutable();
+  const resolved = resolveOrcaCliExecutable(process.env, check);
   if (!resolved.ok) {
     const error = Object.assign(
       new Error('orca CLI executable is unavailable in a trusted installation location'),
@@ -317,6 +332,43 @@ function resolveRunnerExecutable(file: string):
     return { ok: false, error };
   }
   return { ok: true, file: resolved.path };
+}
+
+/**
+ * Runs `evaluate` until every path it asked about has an answer from `probe`,
+ * then returns its result. Each pass repeats the file checks around the probe,
+ * so the last word on links and types is taken right before the command
+ * starts. Answers live for this one call only and are never kept for another
+ * command. A failed probe, or paths that keep changing, answers "not clean".
+ */
+export async function withReparseAnswers<T>(
+  evaluate: (check: ReparseCheck) => T,
+  probe: (paths: readonly string[]) => Promise<boolean[] | null>,
+): Promise<T> {
+  const answers = new Map<string, boolean>();
+  for (let round = 0; round < 4; round += 1) {
+    const missing = new Set<string>();
+    const result = evaluate((paths) => paths.map((entry) => {
+      const known = answers.get(entry);
+      if (known === undefined) missing.add(entry);
+      return known ?? true;
+    }));
+    if (missing.size === 0) return result;
+    const asked = [...missing];
+    const verdicts = await probe(asked);
+    const usable = verdicts !== null && verdicts.length === asked.length;
+    asked.forEach((entry, index) => answers.set(entry, usable && verdicts[index] === true));
+  }
+  return evaluate(() => null);
+}
+
+type CliLaunch =
+  | { readonly ok: true; readonly file: string; readonly env: NodeJS.ProcessEnv }
+  | { readonly ok: false; readonly error: Error };
+
+function cliLaunch(file: string, check?: ReparseCheck): CliLaunch {
+  const resolved = resolveRunnerExecutable(file, check);
+  return resolved.ok ? { ok: true, file: resolved.file, env: sanitizedCliEnv(process.env, check) } : resolved;
 }
 
 export interface CliRunOptions {
@@ -388,11 +440,18 @@ function matchesPattern(pattern: RegExp, text: string): boolean {
   return pattern.test(text);
 }
 
-export const defaultCliRunner: CliRunner = (file, args, options = {}) => {
-  const resolved = resolveRunnerExecutable(file);
-  if (!resolved.ok) return Promise.reject(resolved.error);
-  const executable = resolved.file;
-  const childEnv = sanitizedCliEnv(process.env);
+/**
+ * Every command is checked in full before it starts. On Windows the reparse
+ * check needs PowerShell: one call covers the executable, the system root and
+ * every search directory, and the server keeps answering while it runs.
+ */
+export const defaultCliRunner: CliRunner = async (file, args, options = {}) => {
+  const launch = process.platform === 'win32'
+    ? await withReparseAnswers((check) => cliLaunch(file, check), probeWindowsReparsePointsAsync)
+    : cliLaunch(file);
+  if (!launch.ok) throw launch.error;
+  const executable = launch.file;
+  const childEnv = launch.env;
   return new Promise<CliRunResult>((resolve, reject) => {
     if (options.background) {
       const child = execFile(executable, args, { env: childEnv, windowsHide: true, encoding: 'utf8' });
