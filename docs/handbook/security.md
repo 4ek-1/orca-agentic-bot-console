@@ -249,6 +249,12 @@ Gate 0 ตรวจคำขอ loopback ที่มี proxy header ก่อ�
 - การเปลี่ยน `tailscaleServe.url` ผ่าน `POST /api/settings` ต้องยืนยันรหัสผ่านเจ้าของเครื่องทุกครั้ง
   แม้ `remoteAccess.mode` เป็น `off` และคงเป็น `off`.
 
+### 6.1.1 ตัวรันคำสั่งสองตัว
+
+- `ctx.cliRunner` ใช้กับการเข้าถึงระยะไกล นอกตัวติดตั้งจริงเป็นตัวปลอมเสมอ จึงแตะ Tailscale/Cloudflare ไม่ได้.
+- `ctx.localCliRunner` (`resolveLocalReadCliRunner`) ใช้อ่าน Orca ในเครื่องเท่านั้น: `bot list`, `account list`.
+  รุ่นทดลองจึงเห็นบอทและโควตาจริง ส่วน test/dev harness ยังใช้ตัวปลอม. ห้ามส่งตัวนี้ให้โค้ดการเข้าถึงระยะไกล.
+
 ### 6.2 งานของบอท (`/api/oabc/bot-work`)
 
 - ชื่อเรื่องและคำถามเป็นข้อความอิสระที่บอทเขียน จึงส่งให้เฉพาะเจ้าของที่ล็อกอินบน PC (direct loopback)

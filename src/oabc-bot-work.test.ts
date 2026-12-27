@@ -5,7 +5,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { defaultCliRunner, type CliRunner } from './adapters/orca-cli';
 import { OabcBotWorkService, parseBotItems } from './oabc-bot-work';
-import { createFakeRemoteAccessRunner } from './remote-access';
+import { createFakeRemoteAccessRunner, isFakeRemoteAccessRunner, resolveLocalReadCliRunner, resolveRemoteAccessCliRunner } from './remote-access';
 import { localBotsCliRunner } from './oabc-write-routes';
 import { createServerV2 } from './server-v2';
 import { Store } from './store';
@@ -132,6 +132,20 @@ test('a trial copy still reads the real Orca, while an injected runner is kept',
   assert.equal(localBotsCliRunner({ cliRunner: injected }), injected);
   const routes = await readFile('src/routes.ts', 'utf8');
   assert.doesNotMatch(routes, /oabcBotWork\(ctx\.store, ctx\.cliRunner/, 'both routes go through localBotsCliRunner');
+});
+
+test('local reads use the real Orca in a trial copy, while remote access stays fake there', async () => {
+  const trial = { env: {}, execArgv: [], argv: ['node', 'dist/server.js'] };
+  const remote = resolveRemoteAccessCliRunner({ ...trial, dataDir: 'no-such-data-dir' });
+  assert.equal(isFakeRemoteAccessRunner(remote), true);
+  assert.equal(resolveLocalReadCliRunner(remote, trial), defaultCliRunner);
+  assert.equal(resolveLocalReadCliRunner(remote), remote, 'a test run never starts the real CLI');
+  const injected = fakeOrca({});
+  assert.equal(resolveLocalReadCliRunner(injected, trial), injected);
+  const routes = await readFile('src/routes.ts', 'utf8');
+  for (const call of routes.match(/(?:getRemoteAccessStatus|applyRemoteAccessMode)WithPort\([^)]*\)/g) ?? []) {
+    assert.doesNotMatch(call, /localCliRunner/, 'remote access never uses the local runner');
+  }
 });
 
 test('openChat opens only a chat from the last read', async () => {

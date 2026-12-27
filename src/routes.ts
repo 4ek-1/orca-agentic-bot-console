@@ -167,7 +167,10 @@ export interface ApiRouteContext {
   clientKey: string;
   isRemote: boolean;
   rateLimiter: AuthRateLimiter;
+  /** Remote access; a fake provider outside the live installation. */
   cliRunner: CliRunner;
+  /** Reads of this PC's own Orca; falls back to `cliRunner`. Never for remote access. */
+  localCliRunner?: CliRunner;
   now: () => number;
   /** Port the HTTP listener actually bound to (may differ from settings.json). */
   listenPort: number;
@@ -601,7 +604,7 @@ async function registerAllOutboundIdentifiers(
     settings?: Settings;
   } = {},
 ): Promise<void> {
-  await ensureOutboundBotIdentifiers(ctx.cliRunner);
+  await ensureOutboundBotIdentifiers(ctx.localCliRunner ?? ctx.cliRunner);
   try {
     const profiles = known.profiles ?? await ctx.store.listProfiles();
     for (const profile of profiles) {
@@ -1649,7 +1652,7 @@ async function departmentsState(ctx: ApiRouteContext): Promise<DepartmentsState>
   let bots: DiscoveredBot[] = [];
   let botListError: string | undefined;
   try {
-    bots = await listBots(ctx.cliRunner);
+    bots = await listBots(ctx.localCliRunner ?? ctx.cliRunner);
     for (const bot of bots) {
       registerOutboundRawIdentifier(bot.id, 'bot');
       registerOutboundRawIdentifier(bot.name, 'bot', true);
@@ -1709,7 +1712,7 @@ async function quotaSnapshot(ctx: ApiRouteContext, lang: 'en' | 'th' = requestLa
     const roots = getAllowedReadRoots(ctx.store.root);
     const policyRuntime = await quotaPolicyRuntime(ctx).catch(() => null);
     const snapshot = await getQuotaSnapshot(settings, {
-      cliRunner: ctx.cliRunner,
+      cliRunner: ctx.localCliRunner ?? ctx.cliRunner,
       pathValidator: (candidate) => validateAllowedReadPath(candidate, roots),
       // A failed runtime must never widen to the permissive documented
       // defaults; use the fail-closed policy instead.
@@ -1878,8 +1881,8 @@ async function quotaPolicyRuntime(
   let bots: DiscoveredBot[] = [];
   try {
     bots = options.requireRelationInputs
-      ? await listBotsStrict(ctx.cliRunner)
-      : await listBots(ctx.cliRunner);
+      ? await listBotsStrict(ctx.localCliRunner ?? ctx.cliRunner)
+      : await listBots(ctx.localCliRunner ?? ctx.cliRunner);
   } catch {
     if (options.requireRelationInputs) throw new QuotaRelationStateUnavailableError('bot-discovery-unavailable');
     bots = [];

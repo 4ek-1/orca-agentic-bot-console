@@ -257,6 +257,17 @@ export function resolveRemoteAccessCliRunner(input: ResolveRunnerInput): CliRunn
   return createFakeRemoteAccessRunner();
 }
 
+/**
+ * Runner for reading this PC's own Orca (bots, accounts and quota). Those reads
+ * open no remote door, so a trial copy (a source checkout or a copied DATA_DIR)
+ * uses the real CLI instead of the fake provider. Remote access must keep using
+ * `resolveRemoteAccessCliRunner`. A test/dev harness and any injected runner
+ * are left as they are.
+ */
+export function resolveLocalReadCliRunner(runner: CliRunner, runtime: RuntimeSignalInput = {}): CliRunner {
+  return isFakeRemoteAccessRunner(runner) && !isTestOrDevRuntime(runtime) ? defaultCliRunner : runner;
+}
+
 /** Convenience wrapper for adapter defaults (no store/store root in scope). */
 export function defaultRemoteAccessCliRunner(): CliRunner {
   return resolveRemoteAccessCliRunner({ dataDir: defaultDataDir() });

@@ -14,7 +14,7 @@ import { DEFAULT_BIND_HOST, SettingsCorruptError, SetupConflictError, type Remot
 import { BackupSettingsMigrationError } from './oabc-backup-settings';
 import type { Store } from './store';
 import { InMemoryAuthRateLimiter, type AuthRateLimiter } from './rate-limit';
-import { resolveRemoteAccessCliRunner } from './remote-access';
+import { resolveLocalReadCliRunner, resolveRemoteAccessCliRunner } from './remote-access';
 import { OabcLiveReadService } from './oabc-live-read';
 import { OabcBackupScheduler } from './oabc-backup-schedule';
 import type { BackupSameDiskProbe } from './oabc-backup-folder';
@@ -509,10 +509,11 @@ export function createServerV2(store: Store, options: ServerV2Options = {}): Ser
   // live installation. A temporary data dir or a test/dev harness gets a
   // deterministic fake provider instead (see src/remote-access.ts).
   const cliRunner = resolveRemoteAccessCliRunner({ runner: options.cliRunner, dataDir: store.root });
+  const localCliRunner = resolveLocalReadCliRunner(cliRunner);
   const now = options.now ?? (() => Date.now());
   const delay = options.delayFn ?? options.delay ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const oabcLiveRead = new OabcLiveReadService(store, {
-    cliRunner,
+    cliRunner: localCliRunner,
     now,
     pollMs: options.oabcPollMs,
     maxStreams: options.oabcMaxStreams,
@@ -656,6 +657,7 @@ export function createServerV2(store: Store, options: ServerV2Options = {}): Ser
         isRemote: !loopbackDirect,
         rateLimiter,
         cliRunner,
+        localCliRunner,
         now,
         listenPort,
         delay,
