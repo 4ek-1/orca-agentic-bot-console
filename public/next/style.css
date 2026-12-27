@@ -19,7 +19,7 @@ button,select,input{font:inherit;color:inherit;border-radius:0}button{background
 .row{display:flex;align-items:center;gap:10px}.g{flex:1;min-width:0;overflow-wrap:anywhere}.m{color:var(--mute);font-size:15px;line-height:1.38}.m a,.lk{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 .lk{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px}.lks{display:flex;flex-wrap:wrap;gap:0 18px}
 /* หัวจอมือถือ */
-.top{display:flex;align-items:center;gap:10px;padding:12px 18px 0}.top a{margin-left:-5px}.top .g{min-width:0}.top .sq{position:relative;top:3px}
+.top{display:flex;align-items:center;gap:10px;padding:12px 18px 0}.top a{margin-left:-5px}.top .g{min-width:0}.top .sq{width:48px;height:48px;position:relative;top:-.75px}
 .tag{background:var(--cream);color:var(--ink);border:2px solid var(--line);padding:0 10px;font-size:14px;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:7px;box-shadow:inset 2px 2px 0 #fffdf7,inset -2px -2px 0 #d8d2c4}
 main{display:block;outline:0;padding-bottom:128px}
 /* จอ LCD */
@@ -118,11 +118,11 @@ dialog{margin:auto auto 0;width:100%;max-width:560px;max-height:90vh;max-height:
 .map .li>li{padding:8px 0}.wide-only{display:none}
 .login{max-width:460px;margin:0 auto;padding-top:14px}.login .mark{display:grid;justify-items:center;gap:6px;color:#f7f3ea}
 /* จอคอม */
-@media(max-width:359px){.pick .mv{flex-direction:column}}
+@media(max-width:359px){.pick .mv{flex-direction:column}#main .tap:has(>.led){flex-wrap:wrap}#main .tap:has(>.led)>.g{flex:1 1 calc(100% - 60px)}#main .tap>.led{margin-left:50px}}
 @media(min-width:960px){
 body{padding-left:248px}#tabs,.top,.pane{display:none}#rail{display:flex;flex-direction:column;gap:6px;position:fixed;left:0;top:0;bottom:0;width:248px;background:var(--navbg);color:var(--cream);padding:18px 16px 16px 14px;z-index:20;overflow:auto;border-right:3px solid var(--line)}
 #rail::after{content:"";position:fixed;left:239px;top:12px;bottom:12px;width:9px;background:repeating-linear-gradient(180deg,var(--gold) 0 9px,transparent 9px 15px)}
-#rail .br{display:grid;justify-items:center;gap:4px;margin:0 12px 14px 0;font-size:14px;text-align:center}#rail nav{display:grid;gap:6px;margin-right:10px}#rail nav a{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 12px;font-weight:600;font-size:17px}#rail nav a .n{margin-left:auto}#rail .foot{margin:auto 10px 0 0;display:grid;gap:8px;font-size:14.5px}#rail .find{margin:8px 10px 0 0;flex:none}.sec+.cols>.chip:nth-child(-n+2),.sec+.cols>div>.chip:first-child,.sec+.split>div>.chip:first-child{margin-top:18px}
+#rail .br{display:grid;justify-items:center;gap:4px;margin:0 12px 14px 0;font-size:14px;text-align:center}#rail nav{display:grid;gap:6px;margin-right:10px}#rail nav a{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 12px;font-weight:600;font-size:17px}#rail nav a .n{margin-left:auto}#rail .foot{margin:auto 10px 0 0;display:grid;gap:8px;font-size:14.5px}#rail .find{margin:6px 7px 0 -3px;min-height:56px;padding:0 12px;gap:12px;justify-content:flex-start;font-size:17px;flex:none}#rail .foot .tag{margin:0 -2px}#rail .link{display:flex;gap:8px;align-items:flex-start;line-height:1.35;padding-left:12px}#rail .link i{flex:none;width:9px;height:9px;margin-top:6px;background:#c9c3b4}#rail .link i.ok{background:var(--sky)}#rail .link i.down,#rail .link i.old{background:#d0786e}.sec+.cols>.chip:nth-child(-n+2),.sec+.cols>div>.chip:first-child,.sec+.split>div>.chip:first-child{margin-top:18px}
 @media(hover:hover){#rail nav a:not([aria-current]):hover{background:#3b424b}}
 main{max-width:1120px;margin:0 auto;padding:10px 12px 90px}.dirty main{padding-bottom:120px}.lcd>div{padding:12px 20px}.wide-only{display:block}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cols>div,.split>div{min-width:0}.cols .chip,.split .chip{margin-left:24px;margin-right:24px}
@@ -145,6 +145,7 @@ main p+.li,.diff+.row{margin-top:10px}
 /* กลุ่มที่ปิดทั้งก้อนระหว่างลบโปรไฟล์ ไม่มีกรอบของตัวเอง */
 fieldset.bare{border:0;padding:0;margin:0;min-width:0}
 .lks .lk{min-width:44px}
+.dep{display:block;font-weight:600}.warn br+button{min-height:44px}
 
 /* กล่องค้นหาอยู่ชิดบน ช่องพิมพ์จึงไม่ขยับตามจำนวนผลค้นหา */
 dialog.finds{margin-top:6px}@media(min-width:960px){dialog.finds{margin-top:9vh}}#fl .tap{min-height:52px}#fl .tap .m{display:block;font-size:14px}#fl .ic{flex:none;width:30px;display:grid;place-items:center}

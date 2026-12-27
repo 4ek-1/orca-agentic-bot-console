@@ -42,7 +42,7 @@ const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหล
 
 ## แบบเดิม (ใช้อยู่ตอนนี้)
 
-โลโก้ห่างขอบซ้าย 18px (วงโลโก้) ปุ่มแว่นขยาย 46px ห่างขอบขวา 18px เท่ากัน และกึ่งกลางความสูงของวงโลโก้ กดแล้วเปิดกล่องค้นหา (`find.js`)
+โลโก้ห่างขอบซ้าย 18px ปุ่มแว่นขยาย 48px (กว้างเท่าโลโก้ที่วาดจริง 47.5px) ห่างขอบขวา 18px เท่ากัน และกึ่งกลางความสูงของโลโก้ทั้งตัวรวมครีบ (บน 12 ล่าง 67 กลาง 39.5 ปุ่มอยู่ 16 ถึง 64) วัดจากพิกเซลที่วาดจริง ไม่ใช่จากกล่องของรูปหรือกลางวง เพราะจัดตามกลางวงแล้วเจ้าของเห็นว่าปุ่มต่ำ กดแล้วเปิดกล่องค้นหา (`find.js`)
 ถ้าจะใช้สองแบบด้านบน ต้องเหลือที่ให้ปุ่มนี้ด้วย ค่าที่จดไว้ทำก่อนมีปุ่ม
 
 ```js
@@ -50,5 +50,5 @@ const topHtml = () => `<a href="#home" aria-label="${tr('OABC หน้าหล
 ```
 
 ```css
-.top{display:flex;align-items:center;gap:10px;padding:12px 18px 0}.top a{margin-left:-5px}.top .sq{position:relative;top:3px}
+.top{display:flex;align-items:center;gap:10px;padding:12px 18px 0}.top a{margin-left:-5px}.top .sq{width:48px;height:48px;position:relative;top:-.75px}
 ```
