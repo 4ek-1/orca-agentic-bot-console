@@ -73,9 +73,10 @@ Cloudflare ต้องเปิด Protect with Access ใน connector สำ�
 - เทสต์ `Blocker 3: settings.lock recovers ...` อาจล้มด้วย `EPERM` เป็นครั้งคราวบน Windows (หน่วงจากการเปิด/ลบ `settings.lock` ซ้ำเร็ว ๆ); รันซ้ำผ่าน
 - รีโหลดหน้าเว็บกลับไปแท็บ “โปรไฟล์” เสมอ (ไม่จำแท็บปัจจุบัน)
 
-## 10. H5-5 (อัปเดตเซ็นแล้ว→เซ็นแล้ว) ยังทดสอบไม่ได้ก่อน 2.0.1
+## 10. H5-5 (อัปเดตเซ็นแล้ว→เซ็นแล้ว)
 
-ต้องมีรุ่นที่ใหม่กว่าให้อัปเดต จึงทดสอบตอน release ถัดไป; สำหรับ 2.0.0 เจ้าของตรวจเพียงว่า “Check for updates” แสดงว่าเป็นรุ่นล่าสุด (ดู `release.md`)
+2.0.0 ปิดอัปเดตในแอปไว้ จึงต้องติดตั้ง 2.1.0 ทับด้วยมือหนึ่งครั้ง. ก่อนปล่อย 2.1.0 ใช้ตัวซ้อม `tools/update-rehearsal.mjs` (ดู `release.md`);
+การอัปเดตด้วยไฟล์ที่ปล่อยจริงตรวจได้ครั้งแรกตอนมีรุ่นใหม่กว่า 2.1.0.
 
 ## 11. Cloudflare Access JWT ยังไม่ได้ตรวจที่ origin
 
@@ -311,6 +312,7 @@ routes (ดูหัวข้อ “OABC Part F UI (item 389)” ท้ายไ
 
 ## 23. OABC brand assets: splash/social wiring
 
+ภาพ splash และ social preview ใช้โลโก้ใหม่แล้ว (2.1.0).
 ไฟล์ brand, PNG/ICO และชุด tray อยู่ครบและถูกตรวจแบบ exact allowlist แล้ว. Tray เลือก
 `tray-16/24/32.png` ตาม system DPI แล้ว (chunk 18) แต่ยังไม่มี UI splash runtime ที่ใช้
 `OABC-splash-*.svg/png`.
@@ -346,15 +348,15 @@ boolean fields เท่านั้น; ไม่มี free text, logs, machin
 submit action. ปุ่ม Open GitHub ยัง disabled จนตรวจ endpoint และ handoff. P2 transaction chunks
 ต้องเพิ่ม fixtures และ E2E ก่อนเปิด operations.
 
-## 25. H-2 native updater gate: native updater ถูกระงับเป็นค่าเริ่มต้น (P3)
+## 25. H-2 native updater gate: เปิดเป็นค่าเริ่มต้นตั้งแต่ 2.1.0
 
-Native updater (`tauri_plugin_updater`) ถูกปิดด้วย fail-closed gate ใน `src-tauri/src/lib.rs`:
-`ORCA_CONSOLE_ENABLE_NATIVE_UPDATER` ต้องเป็นค่า `1` เท่านั้นจึงจะเปิดได้ (missing/empty/`0`/`false`/`true`/มีช่องว่าง
-ทั้งหมดถือว่าปิด); ค่าเริ่มต้นคือ **OFF/ระงับ** สำหรับ P3 ระหว่างการย้ายระบบ. ขณะ gate ปิด: plugin ไม่ถูก register,
-`desktop_prompt_update_check` คืน structured error `UPDATER_SUSPENDED: ...`, `prompt_update_check` (tray) แสดง dialog
-แจ้งและไม่แตะ updater/feed, check/download/install ถูกปฏิเสธทุกจุด (รวม re-check ก่อน install) และไม่มีการเรียก feed.
-`src-tauri/tauri.conf.json` ยังคง pinned feed/key ของ OABC updater keypair v2.0.0 แต่เข้าถึงไม่ได้จนกว่า gate จะเปิด. Full H07/H08 native updater
-design เลื่อนไป P4 (Wednesday). Tests ใน `src-tauri/src/lib.rs` ตรวจ default-off/exact opt-in และ guard ครบทุก entry point.
+เดิม native updater ปิดไว้ระหว่างย้าย identity จาก `com.orca.console` เป็น `com.orca.oabc`. ตั้งแต่ 2.1.0 ไม่ตั้ง
+`ORCA_CONSOLE_ENABLE_NATIVE_UPDATER` หรือตั้งเป็น `1` = เปิด; ค่าอื่นทั้งหมด (รวมค่าว่าง, `0`, `true`) = ปิด: plugin ไม่ถูก register,
+`desktop_prompt_update_check` คืน `UPDATER_SUSPENDED: ...`, tray แสดง dialog แจ้ง และไม่มีการเรียก feed.
+
+- เจ้าของกดยืนยันในหน้าต่างของ Windows ก่อนติดตั้งทุกครั้ง; ไม่มีการติดตั้งเอง. การเช็กเบื้องหลังแค่บอกว่ามีรุ่นใหม่ และเช็กไม่สำเร็จจะเงียบ.
+- plugin เปิดตัวติดตั้งแล้วจบโปรแกรมทันที จึงต้องปิด backend ใน `on_before_exit`; โค้ดหลัง `download_and_install` ไม่ทำงานเมื่อสำเร็จ.
+- ยังไม่มี rotation ของกุญแจเซ็น (H07) และการกู้คืนเมื่อตัวติดตั้งถูกขัดกลางทาง (H08). ถ้าเกิดขึ้นให้ติดตั้งไฟล์จากหน้า Release ทับ ข้อมูลไม่หาย.
 
 ## 26. M-2/M-3/M-4/M-5 ปรับปรุงสัญญาหลัง item 395 (สรุป)
 
@@ -1530,7 +1532,7 @@ feature flags (`src/oabc-feature-flags.ts`) remain default OFF.
 
 ## หน้าหลักใหม่ (รอบ 4)
 
-- อยู่บน branch แยก ยังไม่ออกรุ่น. `/` เป็นหน้าใหม่ หน้าเดิมเปิดได้ที่ `/index.html` อีกอย่างน้อยหนึ่งรุ่น และมีลิงก์ถึงกันทั้งสองทาง. เซิร์ฟเวอร์รุ่นเก่า `createAppServer` ใน `src/server.ts` ยังส่งหน้าเดิมที่ `/`.
+- อยู่ในรุ่น 2.1.0 (ยังไม่ออก). `/` เป็นหน้าใหม่ หน้าเดิมเปิดได้ที่ `/index.html` อีกอย่างน้อยหนึ่งรุ่น และมีลิงก์ถึงกันทั้งสองทาง. เซิร์ฟเวอร์รุ่นเก่า `createAppServer` ใน `src/server.ts` ยังส่งหน้าเดิมที่ `/`.
 - หน้าใหม่มีไทยและอังกฤษ. ชื่อที่มาจากข้อมูล เช่น ชื่อบอท โปรไฟล์ แผนก และคำถามของบอท ไม่แปล. เปลี่ยนภาษาระหว่างมีงานยังไม่บันทึกไม่ได้ เพราะต้องโหลดหน้าใหม่.
 - ใช้ `orca bot item list` ซึ่ง Orca ซ่อนไว้จาก help จึงอาจเปลี่ยนได้: Orca ที่ไม่รู้จักคำสั่งขึ้น `unsupported` และหน้าเว็บบอกให้ดูใน Orca.
   รูปข้อมูลอ้างจากซอร์สสาธารณะของ Orca 1.4.214. ลองกับ Orca จริงบน Windows แล้ว: รายชื่อ สถานะ โควตา ชื่อรุ่น โปรเจกต์ รายงาน และการบันทึกลำดับคนทำ. ยังไม่ได้ลอง: คำถามค้างจริง.
@@ -1549,5 +1551,7 @@ feature flags (`src/oabc-feature-flags.ts`) remain default OFF.
 - คำเตือนทางเข้าจากมือถือที่หน้าหลักและการ์ดควรดูอ่านจาก `/api/state` ตอนเปิดหน้า ทุก 10 นาที และเมื่อกลับมาที่แท็บ จึงอาจช้ากว่าของจริงได้ถึง 10 นาที.
 - ข้อมูลล่าสุดที่โชว์ตอน Orca ปิดจำในหน่วยความจำเท่านั้น: ปิดแล้วเปิด OABC ใหม่ตอน Orca ยังปิดจะไม่มีให้ดู. ตัวเลขโควตาเก่าหายเมื่อโหลดหน้าใหม่.
 - กล่องค้นหา (`next/find.js`) ไม่ค้นเนื้อหาในรายงานหรือประวัติ และจากมือถือค้นได้เฉพาะหน้าที่มือถือดูได้. ตรวจใน Chromium บน Linux เท่านั้น ยังไม่ได้ลองกับคีย์บอร์ดของมือถือจริง.
-- ภาพ splash โลโก้ของหน้าเดิม และ `docs/brand/github-social-preview.png` ยังเป็นโลโก้เดิม.
+- โลโก้ตัวเต็มของหน้าเดิม (`OABC-logo-{light,dark}`) ยังเป็นโลโก้เดิม.
+- 2.1.0 พักการจับคู่มือถือในหน้าเว็บไว้จนกว่าจะมีแอป Android: ไม่มีปุ่มเปิดทางเข้าหรือจับคู่ใหม่ แต่ยังเตือนและปิดทางเข้าที่เปิดค้าง และถอดเครื่องเดิมได้. API ฝั่งเซิร์ฟเวอร์ยังอยู่.
+- โค้ด Rust ของอัปเดตในแอปและตัวซ้อมเขียนบน Linux ที่ไม่ได้คอมไพล์ ต้องผ่าน `cargo test` และตัวซ้อมบน Windows ก่อนออกรุ่น.
 - `tools/h1-webview-evidence.mjs` และ `tools/h1-webview-write-evidence.mjs` เปลี่ยนให้เปิด `/index.html` แล้ว แต่ยังไม่ได้รันซ้ำ เพราะต้องใช้ WebView2.

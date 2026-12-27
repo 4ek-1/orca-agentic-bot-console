@@ -2,8 +2,10 @@
 // ทุกอย่างเรียก API เดิมของแอป เซิร์ฟเวอร์เป็นคนตัดสินว่าใครแก้อะไรได้ รหัสผ่านอยู่ในช่องกรอกเท่านั้น ไม่เก็บไว้ในตัวแปรหรือในเครื่อง
 const makeSettings = (x) => {
   const { esc, btn, out, lcd, card, li, warn, empty, opts, D, ED, UI, PROV, wide, fold, sheet, head, close, toast, clock, far, wait2, redraw, lost, reload } = x;
+  // การใช้ผ่านมือถือพักไว้รอแอป Android: หน้านี้ไม่ให้เปิดทางเข้าหรือจับคู่ใหม่ แต่ปิดของที่เปิดค้างและเลิกจับคู่ได้ เปลี่ยนเป็น false เมื่อกลับมาใช้
+  const HOLD = true;
   const SETS = [
-    ['general', tr('ทั่วไป'), 'sliders', tr('ภาษา สว่างหรือมืด อัปเดต')], ['phone', tr('มือถือ'), 'phone', tr('เปิดจากนอกบ้าน จับคู่เครื่อง')], ['quota', tr('โควตา'), 'gauge', tr('หยุดเมื่อไร กันไว้ให้ใคร')],
+    ['general', tr('ทั่วไป'), 'sliders', tr('ภาษา สว่างหรือมืด อัปเดต')], ['phone', tr('มือถือ'), 'phone', HOLD ? tr('รอแอป Android') : tr('เปิดจากนอกบ้าน จับคู่เครื่อง')], ['quota', tr('โควตา'), 'gauge', tr('หยุดเมื่อไร กันไว้ให้ใคร')],
     ['backup', tr('สำรองข้อมูล'), 'box', tr('บันทึกการตั้งค่าเป็นไฟล์')], ['safe', tr('รหัสผ่าน'), 'lock', tr('เปลี่ยนรหัส ออกจากระบบ')], ['help', tr('ช่วยเหลือ'), 'help', tr('วิธีใช้ แจ้งปัญหา รุ่น')],
   ], ORANGE = ['phone', 'quota', 'safe'];
   const adds = (t, s = '') => `<div class="g"><b>${t}</b>${s ? `<p class="m">${s}</p>` : ''}</div>`, set = (t, s, end = '') => `<div class="set">${adds(t, s)}${end ? `<span class="end">${end}</span>` : ''}</div>`;
@@ -34,11 +36,15 @@ const makeSettings = (x) => {
   // ---------- ทั่วไป ----------
   // เรื่องของ Windows สั่งได้เฉพาะในหน้าต่างโปรแกรม OABC ไม่ใช่ในเบราว์เซอร์
   const desk = () => window.__TAURI_INTERNALS__?.invoke, invoke = (c, a) => window.__TAURI_INTERNALS__.invoke(c, a || {});
+  // โปรแกรมเช็กรุ่นใหม่เงียบ ๆ เองวันละครั้ง หน้านี้แค่ถามว่าเจออะไรไหม แล้วบอกเจ้าของ ลงเมื่อกดและยืนยันเท่านั้น
+  let fresh = ''; async function peek() { if (far() || !desk()) return; let v; try { v = await invoke('desktop_available_update'); } catch { return; } const n = typeof v === 'string' && /^\d+\.\d+\.\d+[\w.+-]*$/.test(v) ? v : ''; if (n !== fresh) { fresh = n; redraw(); } }
+  if (desk()) { setTimeout(peek, 3000); setInterval(() => { if (!document.hidden) peek(); }, 60000); }
+  const news = () => (fresh ? `${tr('มีรุ่น {0} ให้อัปเดต', esc(fresh))} <a href="#setup-general">${tr('ไปอัปเดต')}</a>` : '');
   let asked = 0; const version = () => { if (!asked) { asked = 1; ED.call('/api/health', 'GET').then((r) => { D.health = r.ok ? r.body : null; redraw(); }); } return D.health?.version ? esc(D.health.version) : D.health === null ? tr('อ่านไม่ได้') : '…'; };
   function general() {
     const d = info()?.settings?.desktop, auto = d?.autoStart !== false;
     const rows = [set(tr('เอฟเฟกต์แสงไฟ'), tr('ไฟวิ่ง แสงบนจอ และโลโก้ขยับ'), sw(UI.fx, 'fx', tr('เอฟเฟกต์แสงไฟ')))];
-    if (!far() && desk()) rows.push(set(tr('เปิดพร้อม Windows'), tr('พับเก็บไว้ที่มุมจอ'), sw(auto, 'boot', tr('เปิดพร้อม Windows'), !d)), set(tr('อัปเดตโปรแกรม'), tr('ใช้รุ่น {0} อยู่', version()), small(tr('ตรวจหาอัปเดต'), 'updates')), set(tr('โฟลเดอร์เก็บข้อมูล'), tr('อยู่ในคอมเครื่องนี้ทั้งหมด'), small(tr('เปิดโฟลเดอร์'), 'folder')));
+    if (!far() && desk()) rows.push(set(tr('เปิดพร้อม Windows'), tr('พับเก็บไว้ที่มุมจอ'), sw(auto, 'boot', tr('เปิดพร้อม Windows'), !d)), set(tr('อัปเดตโปรแกรม'), tr('ใช้รุ่น {0} อยู่', version()) + (fresh ? `<br><b>${tr('มีรุ่น {0} ให้อัปเดต', esc(fresh))}</b>` : ''), fresh ? small(tr('อัปเดต'), 'updates', '') : small(tr('ตรวจหาอัปเดต'), 'updates')), set(tr('โฟลเดอร์เก็บข้อมูล'), tr('อยู่ในคอมเครื่องนี้ทั้งหมด'), small(tr('เปิดโฟลเดอร์'), 'folder')));
     else if (!far()) rows.push(adds(tr('เปิดพร้อม Windows และอัปเดต'), tr('ตั้งได้ในหน้าต่างโปรแกรม OABC ตอนนี้คุณเปิดผ่านเบราว์เซอร์อยู่')));
     return card(title('general'), `<p><b>${tr('ภาษา')}</b></p><div class="t3">${opts('lang', tr.lang, [['th', tr.thai], ['en', 'English']])}</div><p style="margin-top:14px"><b>${tr('ธีม')}</b></p><div class="t3">${opts('theme', UI.theme, [['auto', tr('ตามเครื่อง')], ['light', tr('สว่าง')], ['dark', tr('มืด')]])}</div><p class="m" style="margin-top:8px">${tr('จำไว้เฉพาะเครื่องนี้')}</p><div class="ln"></div>${li(rows)}`);
   }
@@ -53,7 +59,14 @@ const makeSettings = (x) => {
     const r = far() ? null : info()?.remote, m = r?.mismatchDoors || {}, n = (l) => (Array.isArray(l) ? l : []).map(modeName).join(tr(' และ ')), a = n(m.unexpected), b = n(m.unverified);
     return { open: !a ? '' : (r.mode || 'off') === 'off' ? tr('มีทางเข้าจากนอกบ้านเปิดอยู่ ทั้งที่ตั้งไว้ว่าปิด ({0})', a) : tr('มีทางเข้าอื่นเปิดอยู่ด้วย นอกจากที่ตั้งไว้ ({0})', a), unsure: b ? tr('ตรวจไม่ได้ว่าทางเข้า {0} ปิดอยู่จริงไหม', b) : '' };
   }
+  function onHold() {
+    const gap = doors(), r = info().remote || {}, on = r.mode || 'off', L = info().devices || [], open = on !== 'off' || gap.open || gap.unsure;
+    const word = [gap.open || (on === 'off' ? '' : tr('เปิดผ่าน {0} อยู่', modeName(on))), gap.unsure].filter(Boolean).join('<br>');
+    return card(title('phone'), `<p><b>${tr('พักไว้ รอแอป Android')}</b></p><p class="m" style="margin-top:6px">${tr('ตอนนี้ใช้ OABC บนคอมเครื่องนี้ แอปมือถือจะมาในรุ่นหลัง')}</p>${open ? warn(word + (on !== 'off' || gap.open ? `<br><button type="button" data-a="door|off">${tr('ปิดทุกทางเข้า')}</button>` : '')) + `<div class="lks">${link(tr('ตรวจสถานะอีกครั้ง'), 'doorCheck')}</div>` : ''}`)
+      + (L.length ? card(tr('เครื่องที่จับคู่'), li(L.map((d) => `<div class="row">${I('phone')}${adds(esc(d.name || tr('ไม่มีชื่อ')), lastUsed(d))}${small(tr('เลิก'), `unpair|${esc(d.id)}`, 'c')}</div>`)) + (L.length > 1 ? `<div class="lks">${link(tr('เลิกจับคู่ทุกเครื่อง'), 'unpairAll')}</div>` : ''), 'o') : '');
+  }
   function phone() {
+    if (HOLD && !far()) return onHold();
     const gap = doors(), i = info(), r = i.remote || {}, on = r.mode || 'off', lock = far(), L = i.devices || [];
     const ways = MODES.slice(0, 3).map(([k, n]) => { const o = option(k), steps = (tr.lang === 'en' ? o?.setupStepsEn : o?.setupStepsTh) || o?.setupSteps || [], no = !can(k) && ((tr.lang === 'en' ? o?.reasonEn : o?.reasonTh) || o?.reason); return steps.length || no ? fold('how-' + k, n, can(k) ? tr('พร้อมเลือกแล้ว') : tr('ยังเลือกไม่ได้'), `${no ? warn(esc(no)) : ''}${steps.length ? `<ol class="num">${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}`) : ''; }).join('');
     const door = lock ? card(title('phone', tr('เปิดจากนอกบ้าน')), li([adds(modeName(on), MODES.find((m) => m[0] === on)?.[2] || '')]) + pcNote(tr('เปลี่ยนได้เฉพาะบนคอม'))) : card(title('phone', tr('เปิดจากนอกบ้าน')), `${pcNote(tr('เปลี่ยนได้เฉพาะบนคอม และถามรหัสผ่านตอนเปิด'))}${gap.open || gap.unsure ? warn([gap.open, gap.unsure].filter(Boolean).join('<br>') + (gap.open ? `<br><button type="button" data-a="door|off">${tr('ปิดทุกทางเข้า')}</button>` : '')) : r.mismatch ? warn(esc(r.mismatch)) : ''}<div class="opts one" role="radiogroup" aria-label="${tr('วิธีเปิดจากนอกบ้าน')}" style="margin-top:10px">${MODES.map(([k, n, s]) => `<button type="button" class="op" role="radio" aria-checked="${on === k}" data-a="door|${k}" ${!can(k) && on !== k ? 'disabled' : ''}>${n}<small>${!can(k) && on !== k ? tr('ยังตั้งค่าไม่เสร็จ ดูวิธีข้างล่าง') : s}</small></button>`).join('')}</div><div class="lks">${link(tr('ตรวจสถานะอีกครั้ง'), 'doorCheck')}</div>${ways ? `<p class="sub">${tr('วิธีตั้งค่า')}</p>${ways}` : ''}`);
@@ -119,7 +132,7 @@ const makeSettings = (x) => {
   const REP = { v: 1, s: 1, w: 1 }; let lastPage = '';
   const report = () => [tr('รายงานปัญหา OABC'), REP.v && tr('รุ่น: {0}', D.health?.version || tr('ไม่ทราบ')), REP.s && tr('หน้าที่เจอ: {0}', lastPage), REP.w && tr('เปิดจาก: {0}', far() ? tr('เครื่องอื่น') : desk() ? tr('โปรแกรมบน Windows') : tr('เบราว์เซอร์บนคอม')), tr('ทำอะไรอยู่ แล้วเกิดอะไรขึ้น:')].filter(Boolean).join('\n');
   const repSheet = () => head(tr('แจ้งปัญหา')) + `<div class="sb"><p>${tr('คัดลอกข้อความนี้ไปเติมให้ครบ ในนี้ไม่มีข้อมูลในเครื่องคุณ')}</p>${li([['v', tr('รุ่นของแอป')], ['s', tr('หน้าที่เจอปัญหา')], ['w', tr('เปิดจากเครื่องแบบไหน')]].map(([k, t]) => `<div class="row">${adds(t)}${sw(REP[k], `repT|${k}`, t)}</div>`))}<div class="box pre">${esc(report())}</div></div><div class="sf">${btn(tr('คัดลอก'), 'copy|report', '', 'paper')}</div>`;
-  const help = () => card(title('help'), fold('h1', tr('บอทถามอะไรไว้ ตอบที่ไหน'), tr('หน้าหลัก'), `<p>${tr('เรื่องที่รอขึ้นที่หน้าหลักก่อนเสมอ กด “ไปตอบใน Orca” แล้วแชตของบอทตัวนั้นจะเปิดในหน้าต่าง Orca')}</p>`) + fold('h2', tr('เปลี่ยนโมเดลให้ทีม'), tr('ทีมบอท'), `<p>${tr('เลือกแผนก แตะชื่อเพื่อเปลี่ยนโมเดล เบอร์ 1 คือตัวหลัก ถ้าใช้ไม่ได้แอปจะไล่ไปตัวถัดไป แก้เสร็จกดบันทึกที่แถบล่างจอ')}</p>`) + fold('h3', tr('ดูจากมือถือ'), tr('ตั้งค่า > มือถือ'), `<p>${tr('เลือกวิธีเปิดจากนอกบ้าน แล้วกดจับคู่มือถือและสแกน QR มือถือเห็นชื่อบอท สถานะ จำนวนเรื่องที่รอ และโควตา ส่วนข้อความที่บอทถามอยู่บนคอมเท่านั้น')}</p>`) + `<div class="ln"></div>${li([set(tr('แจ้งปัญหา'), tr('แอปเขียนข้อความให้ ไม่ใส่ข้อมูลในเครื่อง'), small(tr('ดูข้อความ'), 'trouble')), adds(tr('รุ่น {0}', version()), tr('แอปอิสระ ไม่ได้ทำโดยผู้สร้าง Orca')), set(tr('หน้าเดิม'), tr('เก็บไว้ให้อีกหนึ่งรุ่น เผื่อต้องกลับไปใช้'), `<a class="btn s d" href="/index.html">${tr('เปิด')}</a>`)])}`);
+  const help = () => card(title('help'), fold('h1', tr('บอทถามอะไรไว้ ตอบที่ไหน'), tr('หน้าหลัก'), `<p>${tr('เรื่องที่รอขึ้นที่หน้าหลักก่อนเสมอ กด “ไปตอบใน Orca” แล้วแชตของบอทตัวนั้นจะเปิดในหน้าต่าง Orca')}</p>`) + fold('h2', tr('เปลี่ยนโมเดลให้ทีม'), tr('ทีมบอท'), `<p>${tr('เลือกแผนก แตะชื่อเพื่อเปลี่ยนโมเดล เบอร์ 1 คือตัวหลัก ถ้าใช้ไม่ได้แอปจะไล่ไปตัวถัดไป แก้เสร็จกดบันทึกที่แถบล่างจอ')}</p>`) + (HOLD ? '' : fold('h3', tr('ดูจากมือถือ'), tr('ตั้งค่า > มือถือ'), `<p>${tr('เลือกวิธีเปิดจากนอกบ้าน แล้วกดจับคู่มือถือและสแกน QR มือถือเห็นชื่อบอท สถานะ จำนวนเรื่องที่รอ และโควตา ส่วนข้อความที่บอทถามอยู่บนคอมเท่านั้น')}</p>`)) + `<div class="ln"></div>${li([set(tr('แจ้งปัญหา'), tr('แอปเขียนข้อความให้ ไม่ใส่ข้อมูลในเครื่อง'), small(tr('ดูข้อความ'), 'trouble')), adds(tr('รุ่น {0}', version()), tr('แอปอิสระ ไม่ได้ทำโดยผู้สร้าง Orca')), set(tr('หน้าเดิม'), tr('เก็บไว้ให้อีกหนึ่งรุ่น เผื่อต้องกลับไปใช้'), `<a class="btn s d" href="/index.html">${tr('เปิด')}</a>`)])}`);
 
   // ---------- หน้า ----------
   const title = (id, t) => (wide() || t ? t || SETS.find((s) => s[0] === id)[1] : ''), BODY = { general, phone, quota, backup, safe, help };
@@ -166,5 +179,5 @@ const makeSettings = (x) => {
     out() { const dirty = ED.view().status.hasUnsavedWork; ask({ t: tr('ออกจากระบบ'), pass: false, yes: tr('ออกจากระบบ'), why: (D.auth?.authMethod === 'device' ? tr('มือถือเครื่องนี้ต้องจับคู่ใหม่ถึงจะเข้าได้อีก') : tr('ครั้งหน้าต้องใส่รหัสผ่านอีกครั้ง')) + (dirty ? ` ${tr('และมีสิ่งที่แก้แล้วยังไม่บันทึก')}` : ''), async run() { const r = await send('/api/logout', {}); if (!r.ok && r.status !== 401) return why(r); lost(); } }); },
     trouble() { version(); sheet(repSheet); }, repT(k) { REP[k] = !REP[k]; sheet(repSheet, `repT|${k}`); },
   };
-  return { page, ACT, submit, closed, doors, copy, seen(t) { lastPage = t; } };
+  return { page, ACT, submit, closed, doors, news, copy, seen(t) { lastPage = t; } };
 };

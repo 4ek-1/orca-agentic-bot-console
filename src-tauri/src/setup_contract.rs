@@ -7,8 +7,8 @@
 //! would grant WebView IPC. The compiled binary basename stays `orca-console`
 //! and the default data directory stays `%USERPROFILE%\.orca\console-data` so
 //! existing user data is never relocated. Runtime signing, rotation and
-//! installer recovery stay OFF/unwired (H07/H08); the NSIS upgrade identity
-//! tradeoff is documented in docs/handbook/setup-run-test-build.md.
+//! installer recovery stay outside the repository (H07/H08); the NSIS upgrade
+//! identity tradeoff is documented in docs/handbook/setup-run-test-build.md.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -59,6 +59,18 @@ fn packaged_install_is_per_user_nsis_with_an_explicit_webview2_bootstrapper() {
     // No updater artifacts in a local (`--unsigned`) dev build; the release
     // script overrides this to true only when the signing key is present.
     assert_eq!(config["bundle"]["createUpdaterArtifacts"], true);
+}
+
+#[cfg(not(feature = "rehearsal"))]
+#[test]
+fn a_normal_build_is_never_the_update_rehearsal() {
+    assert!(!crate::server_manager::REHEARSAL);
+    assert_eq!(crate::server_manager::DEFAULT_PORT, 3000);
+    let manifest = include_str!("../Cargo.toml");
+    assert!(!manifest.contains("default ="), "no cargo feature is on by default");
+    let config = config();
+    assert!(config["build"]["features"].is_null());
+    assert!(config["plugins"]["updater"]["dangerousInsecureTransportProtocol"].is_null());
 }
 
 #[test]

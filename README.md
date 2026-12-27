@@ -261,7 +261,16 @@ identifier = `com.orca.oabc`) และติดตั้ง WebView2 Runtime �
 ข้อมูลของโปรแกรม Windows อยู่ที่ `%USERPROFILE%\.orca\console-data\` และจะไม่ถูกลบเมื่ออัปเดต
 ส่วนโฟลเดอร์ `data/` ใช้เมื่อรันจากซอร์สในโหมด Web
 
+### อัปเดตจากในแอป
+
+ตั้งแต่ 2.1.0 โปรแกรมบอกเมื่อมีรุ่นใหม่ (หน้าหลักและ **ตั้งค่า**) กด **อัปเดต** หรือเมนู Tray **ตรวจอัปเดต** แล้วยืนยัน โปรแกรมจะปิด ติดตั้ง และเปิดกลับเอง
+โดยข้อมูลอยู่ครบ ไม่ต้องถอนแล้วติดตั้งใหม่. ใครใช้ 2.0.0 ต้องติดตั้ง 2.1.0 ทับเองหนึ่งครั้งก่อน.
+โปรแกรมที่ติดตั้งจะถาม GitHub วันละครั้งว่ามีรุ่นใหม่ไหม โดยไม่ส่งข้อมูลของคุณ ปิดได้โดยตั้ง `ORCA_CONSOLE_ENABLE_NATIVE_UPDATER=0`.
+
 ## ช่องทางเข้าถึงระยะไกล 4 โหมด
+
+> **พักไว้ใน 2.1.0:** หน้าเว็บไม่มีปุ่มเปิดทางเข้าหรือจับคู่มือถือใหม่ จนกว่าจะมีแอป Android. ถ้าเคยเปิดหรือจับคู่ไว้ ยังปิดและถอดเครื่องได้จากหน้าตั้งค่า.
+> สองหัวข้อนี้อธิบายระบบที่ยังอยู่ในโค้ด.
 
 เลือกได้จากหน้า **การตั้งค่า** บนคอมหลักเท่านั้น (มือถือดูสถานะได้แต่เปลี่ยนโหมดไม่ได้):
 
@@ -347,7 +356,7 @@ use schema version 2. Rejected input reports a stable `diagnostic` with
 
 ทำใน PowerShell ที่ repo root และเก็บ private key **นอก repo** เสมอ:
 
-1. `$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw "$env:USERPROFILE\.orca\secrets\orca-console\tauri-updater.key"`
+1. `$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw "<ไฟล์ private key ที่เก็บนอก repo>"`
 2. `$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '<passphrase>'`
 3. `$env:RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=/build"` (ถ้ารันผ่าน `npm run tauri:build` สคริปต์ตั้งค่านี้ให้แล้ว)
 4. `npm run build`
@@ -364,17 +373,13 @@ use schema version 2. Rejected input reports a stable `diagnostic` with
 9. **รันจากโฟลเดอร์ staging** (นอก checkout เช่น `C:\Users\<you>\orca\release\orca-console-<version>`) เพราะใช้ชื่อไฟล์เปล่า:
    `gh release create v<version> -R 4ek-1/orca-agentic-bot-console Orca-Agentic-Bot-Console_<version>_x64-setup.exe Orca-Agentic-Bot-Console_<version>_x64-setup.exe.sig latest.json`
    — อัปโหลด 3 ไฟล์นี้เข้า Release `v<version>` (แอปตรวจ endpoint `https://github.com/4ek-1/orca-agentic-bot-console/releases/latest/download/latest.json` ตาม `tauri.conf.json`)
-10. ทดสอบ H5-5 (อัปเดตจากรุ่นที่เซ็นแล้วไปรุ่นที่เซ็นแล้วต้องไม่ลบ `console-data` และไฟล์ที่ถูกดัดแปลงหรือลายเซ็นผิดต้องถูกปฏิเสธ)
-    ต้องมีรุ่นใหม่กว่าให้อัปเดต จึง **ยังทดสอบไม่ได้จนกว่าจะมี 2.0.1** — ทำตอน release ถัดไป
-    สำหรับ 2.0.0 เจ้าของตรวจเพียงว่า “Check for updates” แสดงว่าเป็นรุ่นล่าสุดแล้ว
+10. ก่อนปล่อย รัน `node tools/update-rehearsal.mjs` บน Windows ให้ผ่านครบ (H5-5: อัปเดตไม่ลบข้อมูล และไฟล์ที่ถูกแก้ถูกปฏิเสธ)
 
 build ท้องถิ่นที่ไม่ต้องใช้ key ใช้ `npm run tauri:build:unsigned` (ตั้ง `createUpdaterArtifacts: false`)
 
 ก่อน bundle ขั้น `beforeBundleCommand` จะรัน `node scripts/oabc-swap-helper-pin.mjs src-tauri/target/release/orca-console.exe` เพื่อสร้าง `oabc-swap-helper-pin.json` (gitignored ไม่ commit) จาก release executable ที่ build จริง แล้ว bundle เป็น `server/oabc-swap-helper-pin.json` ให้ desktop shell ตรวจ swap-helper pin ตรงกับ helper ของตัวเอง. `scripts/tauri-build.mjs` ส่ง `--no-binary-patching` ให้ `cargo tauri build` เสมอ เพื่อปิดการแก้ bundle-type marker ของ bundler หลัง hook (ไม่ส่ง `--no-sign` เพราะจะข้ามการเซ็น updater `.sig` ด้วย) จึงรับประกันว่า executable ที่ติดตั้งตรงกับ pin; ถ้ามีการตั้ง Authenticode signing (`bundle.windows.certificateThumbprint`/`signCommand` — ใน `tauri.conf.json`, `tauri.windows.conf.json` หรือ CLI `--config`/`-c` รวมถึงไฟล์ที่ชี้ไป) launcher จะปฏิเสธก่อน build เพราะ signing เปลี่ยน executable หลัง `beforeBundleCommand` (ต้องสร้าง pin หลังเซ็นถ้าจะเปิดใช้ภายหลัง)
 
-> **H-2 updater gate (P3):** native updater ถูกระงับเป็นค่าเริ่มต้นระหว่างการย้ายระบบ; “Check for updates”
-> จะแสดง `UPDATER_SUSPENDED` และไม่แตะ feed. เปิดได้เฉพาะเมื่อตั้ง `ORCA_CONSOLE_ENABLE_NATIVE_UPDATER=1`
-> (ค่า `1` เท่านั้น) — ดูรายละเอียดใน `docs/handbook/known-issues.md` ข้อ 25.
+> **อัปเดตในแอป:** เปิดเป็นค่าเริ่มต้นตั้งแต่ 2.1.0 และใช้ได้ต่อเมื่อเก็บกุญแจเซ็นชุดเดิมไว้ — ดู `docs/handbook/release.md` และ `docs/handbook/known-issues.md` ข้อ 25.
 
 > **ตรวจก่อนปล่อยทุกครั้ง:** เจ้าของต้องตรวจว่า public key id ของ updater ใน `src-tauri/tauri.conf.json`
 > ตรงกับไฟล์ `.pub` ของ keypair ที่ใช้เซ็นจริง

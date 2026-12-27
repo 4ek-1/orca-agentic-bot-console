@@ -129,7 +129,7 @@ npm start
 Invoke-WebRequest http://127.0.0.1:34123/api/health -UseBasicParsing
 ```
 
-ผลที่คาด: `200` และ JSON `{"ok":true,"version":"2.0.0","mode":"off","port":34123,"bindHost":"127.0.0.1"}`
+ผลที่คาด: `200` และ JSON `{"ok":true,"version":"2.1.0","mode":"off","port":34123,"bindHost":"127.0.0.1"}`
 
 ## 3. รันโปรแกรม Windows (Tauri)
 
@@ -149,7 +149,7 @@ npm run tauri:dev
   `https://github.com/4ek-1/orca-agentic-bot-console/releases/latest/download/latest.json`.
   คอมไพล์ได้ executable ชื่อเดิม `orca-console.exe` (ไม่เปลี่ยน binary basename) และ `plugins.updater.pubkey`
   เป็น public key ของ OABC updater keypair v2.0.0 (`%USERPROFILE%\.tauri\oabc-updater.key.pub`);
-  native updater ยังปิดเป็นค่าเริ่มต้น (fail-closed, เปิดด้วย `ORCA_CONSOLE_ENABLE_NATIVE_UPDATER=1`).
+  native updater เปิดเป็นค่าเริ่มต้น (ปิดด้วย `ORCA_CONSOLE_ENABLE_NATIVE_UPDATER=0`; build `--unsigned` ไม่มีลายเซ็นให้อัปเดต).
   **NSIS upgrade tradeoff:** การเปลี่ยน identifier จาก `com.orca.console` เป็น `com.orca.oabc` โดยไม่มี
   signed migration/installer plumbing อาจทำให้เครื่องที่ติดตั้งรุ่นเดิมเห็นเป็นคนละ app identity (Start Menu,
   Programs and Features, autostart, WebView2 state) แม้ข้อมูลผู้ใช้ที่ `%USERPROFILE%\.orca\console-data`
@@ -637,7 +637,7 @@ the user cargo home that set `build.target-dir` or `build.target` (unreadable, n
 invalid TOML configs, including duplicate table headers or inline-table extension, also fail closed).
 
 เทสต์ Rust อยู่ใน `lib.rs`, `server_manager.rs`, `tray.rs` และ `setup_contract.rs`
-(ณ เวอร์ชัน 2.0.0 มี 54 เทสต์). เทสต์ที่ spawn Node จะข้ามถ้าเครื่องไม่มี Node ที่ตำแหน่งที่เทสต์ตรวจ.
+(จำนวนขึ้นกับระบบ บางเทสต์ทำเฉพาะ Windows). เทสต์ที่ spawn Node จะข้ามถ้าเครื่องไม่มี Node ที่ตำแหน่งที่เทสต์ตรวจ.
 
 คำสั่งเสริม:
 

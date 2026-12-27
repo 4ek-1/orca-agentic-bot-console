@@ -51,10 +51,29 @@ pin หลังเซ็น executable เท่านั้น.
   `signature` = **เนื้อหา** ไฟล์ `.sig`, `url` = `https://github.com/4ek-1/orca-agentic-bot-console/releases/download/v<version>/Orca-Agentic-Bot-Console_<version>_x64-setup.exe`
 - รัน `gh release create v<version> -R 4ek-1/orca-agentic-bot-console <3 ไฟล์>` **จากโฟลเดอร์ staging** (ใช้ชื่อไฟล์เปล่า; ไม่ใช่จาก checkout) อัปโหลด 3 ไฟล์ (setup.exe, .sig, latest.json) เข้า Release `v<version>`
   — endpoint ใน `tauri.conf.json` คือ `https://github.com/4ek-1/orca-agentic-bot-console/releases/latest/download/latest.json`
-- ทดสอบ H5-5 (เซ็นแล้ว→เซ็นแล้ว และไฟล์ถูกแก้/ลายเซ็นผิดถูกปฏิเสธ) **ทำไม่ได้จนกว่าจะมี 2.0.1** จึงทำตอน release ถัดไป;
-  สำหรับ 2.0.0 เจ้าของตรวจเพียงว่า “Check for updates” แสดงว่าเป็นรุ่นล่าสุด
+- ก่อนปล่อยทุกครั้งรัน `node tools/update-rehearsal.mjs` บน Windows (หัวข้อถัดไป)
+- รุ่น 2.0.0 ปิดอัปเดตในแอปไว้ จึงต้องติดตั้ง 2.1.0 ทับด้วยมือหนึ่งครั้ง (ไม่ต้องถอนรุ่นเดิม) รุ่นหลังจากนั้นอัปเดตจากในแอปได้
+- H5-5 กับไฟล์ที่ปล่อยจริงทำได้ครั้งแรกตอนมีรุ่นใหม่กว่า 2.1.0
 - staging (สำเนา + `latest.json`) อยู่นอก repo เช่น `orca-console-<version>` ใต้โฟลเดอร์ release ส่วนตัวของเจ้าของ
 - ตรวจ public key id ใน `src-tauri/tauri.conf.json` กับไฟล์ `.pub` ของ keypair จริงก่อนปล่อยทุกครั้ง
+
+## ซ้อมอัปเดตในแอป (H5-5)
+
+```sh
+npm run build
+node tools/update-rehearsal.mjs
+```
+
+สร้างแอปแยกชื่อ “OABC Update Rehearsal” รุ่น 0.0.1 และ 0.0.2 เซ็นด้วยกุญแจที่ทำขึ้นใหม่และลบทิ้งในรอบนั้น แจกไฟล์จาก `127.0.0.1`
+แล้วตรวจว่า: ไฟล์ที่ถูกแก้ถูกปฏิเสธ, ไฟล์ดีติดตั้งและแอปเปิดกลับเอง, โฟลเดอร์ข้อมูลยังอยู่, OABC ที่ติดตั้งอยู่ไม่เปลี่ยน. เสร็จแล้วถอนแอปและลบของที่สร้างเอง
+(`--keep` เก็บโฟลเดอร์งานไว้ดู). ต้องมี Rust, Tauri CLI, Node และอินเทอร์เน็ต; build สองรอบจึงใช้เวลา. ไม่ใช้กุญแจจริง ข้อมูลจริง หรือพอร์ต 3000.
+
+cargo feature `rehearsal` ใช้กับตัวซ้อมเท่านั้น: ตั้งโฟลเดอร์ข้อมูลและพอร์ตแยก และอัปเดตโดยไม่ถาม. build ปกติไม่มี feature นี้ (`setup_contract.rs` ตรวจ).
+
+## ถ้ากุญแจเซ็นหาย
+
+เครื่องที่ติดตั้งแล้วจะอัปเดตจากในแอปไม่ได้อีก เพราะแอปเชื่อเฉพาะ public key ที่ฝังมา ต้องแจกตัวติดตั้งใหม่ให้ลงทับเอง.
+เก็บสำเนากุญแจและรหัสไว้นอกเครื่องอีกที่หนึ่ง.
 
 ห้ามเก็บ private key, passphrase หรือไฟล์ `.sig` ที่ยังไม่ publish ลง repo
 

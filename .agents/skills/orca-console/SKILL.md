@@ -39,7 +39,7 @@ npm run tauri:build:unsigned   # local installer, no signing key
 npm run tauri:build            # signed release, needs TAURI_SIGNING_PRIVATE_KEY
 # Release: output is Orca Agentic Bot Console_<v>_x64-setup.exe + .exe.sig (no .nsis.zip). Copy to a no-space name
 # (GitHub turns spaces into dots), latest.json platforms["windows-x86_64"] = {signature: .sig CONTENT, url: .../releases/download/v<v>/Orca-Agentic-Bot-Console_<v>_x64-setup.exe}.
-# Upload 3 files to Release v<v>. H5-5 signed->signed test needs a later version (2.0.1). See docs/handbook/release.md
+# Upload 3 files to Release v<v>. Before a release run the in-app update rehearsal on Windows: node tools/update-rehearsal.mjs. See docs/handbook/release.md
 ```
 
 Smoke test แบบไม่แตะข้อมูลจริง: ตั้ง `DATA_DIR` เป็นโฟลเดอร์ temp และ `PORT` อื่น
@@ -66,8 +66,8 @@ Smoke test แบบไม่แตะข้อมูลจริง: ตั้�
 - OABC path guard: `inspectEntry` ต้องคืน `{reparsePoint: boolean, verified?: true}` ชัดเจนและ fail-closed
   (throw/ไม่มีผล/หลักฐานผิดรูป/unverified → `reparse-point`); Windows strict mode `requireNativeInspection: true`
   ปฏิเสธทุก entry เมื่อไม่มี callable hook (inert บน non-Windows) — production callers ยังไม่เปิด strict เพราะยังไม่มี
-  native inspector. H-2 native updater ถูก gate ด้วย `ORCA_CONSOLE_ENABLE_NATIVE_UPDATER=1` (ค่า `1` เท่านั้น;
-  default OFF/suspended; ปิด plugin + คืน `UPDATER_SUSPENDED` โดยไม่แตะ feed). M-4 quota write ต้องมี
+  native inspector. native updater เปิดเป็นค่าเริ่มต้นตั้งแต่ 2.1.0
+  (`ORCA_CONSOLE_ENABLE_NATIVE_UPDATER` ค่าอื่นที่ไม่ใช่ `1` = ปิด: ไม่มี plugin, คืน `UPDATER_SUSPENDED`, ไม่แตะ feed); ต้องถามเจ้าของก่อนติดตั้งและปิด backend ใน `on_before_exit`. M-4 quota write ต้องมี
   `expectedRelationRevision` (64 hex จาก `GET /api/quota-policy`/`/api/state`) และ flag `quotaPolicyWrite` (default OFF);
   relation change → `409 REVISION_CONFLICT` + `currentRelationRevision`, อ่าน relation/CLI ไม่ได้ → `503 RELATION_STATE_UNAVAILABLE`.
 - OABC backup root capability ต้องมาจาก `validateBackupRoot` และ exact object ใน unexported
@@ -158,8 +158,8 @@ Smoke test แบบไม่แตะข้อมูลจริง: ตั้�
   IPC ของ WebView `main` ที่ origin ของ backend มีเฉพาะ Rust wrappers ที่ UI ใช้ (dynamic capability ไม่มี static file).
   installer เป็น per-user NSIS ที่ `%LOCALAPPDATA%\<productName>`; ตอนนี้ productName `Orca Agentic Bot Console`,
   identifier `com.orca.oabc`, updater endpoint `4ek-1/orca-agentic-bot-console`, executable ยังชื่อ `orca-console.exe`,
-  pubkey เป็น public key ของ OABC updater keypair v2.0.0, data dir ยัง `%USERPROFILE%\.orca\console-data`; native updater ยัง fail-closed
-  (`ORCA_CONSOLE_ENABLE_NATIVE_UPDATER=1`) และ P4 ต้องตรวจ NSIS upgrade identity/migration จาก `com.orca.console`.
+  pubkey เป็น public key ของ OABC updater keypair v2.0.0, data dir ยัง `%USERPROFILE%\.orca\console-data`; native updater เปิดเป็นค่าเริ่มต้น
+  และต้องตรวจ NSIS upgrade identity/migration จาก `com.orca.console`.
   WebView2 ใช้ `downloadBootstrapper` และ Tray เลือก `tray-16/24/32.png` ตาม system DPI.
 - ห้าม commit secret, key, token, อีเมลจริง, IP จริง หรือ path ผู้ใช้จริง
 

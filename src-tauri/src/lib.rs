@@ -47,20 +47,28 @@ pub struct AppState {
     pub exiting: AtomicBool,
     /// กันการกดรีเซ็ตรหัสผ่านซ้อนกันหลายครั้งพร้อมกัน
     pub resetting_password: AtomicBool,
+    /// กันการกดอัปเดตซ้อนกันหลายครั้งพร้อมกัน
+    pub updating: AtomicBool,
+    /// รุ่นใหม่ที่การตรวจเงียบ ๆ เจอล่าสุด หน้าเว็บใช้บอกเจ้าของ ไม่ลงเอง
+    pub available_update: Mutex<Option<String>>,
 }
 
-/// H-2 fail-closed updater gate (item 395 / P3, option ข).
+/// H-2 updater gate, open by default since 2.1.0.
 ///
-/// The native updater stays suspended by default; check/download/install are
-/// refused unless an operator explicitly opts in by setting this runtime flag
-/// to exactly `1`. Full H07/H08 native updater design moves to P4 (Wednesday);
-/// the pinned feed/key in `tauri.conf.json` stays intact but unreachable while
-/// the gate is closed.
-pub const NATIVE_UPDATER_OPT_IN_ENV: &str = "ORCA_CONSOLE_ENABLE_NATIVE_UPDATER";
+/// 2.0.0 shipped with the in-app updater suspended while the app moved from the
+/// `com.orca.console` identity to `com.orca.oabc`. That move is finished, so an
+/// installed app may check, download and install again. The owner of a PC can
+/// still turn it off: any value of this runtime flag other than exactly `1`
+/// closes every updater entry point. The signature check against the public key
+/// in `tauri.conf.json` belongs to the plugin and is never optional.
+pub const NATIVE_UPDATER_ENV: &str = "ORCA_CONSOLE_ENABLE_NATIVE_UPDATER";
 pub const UPDATER_SUSPENDED_CODE: &str = "UPDATER_SUSPENDED";
 pub const UPDATER_SUSPENDED_MESSAGE: &str =
-    "native updater is suspended by the H-2 migration-safety gate; \
-     การอัปเดตอัตโนมัติถูกระงับชั่วคราวระหว่างการย้ายระบบ กรุณาติดตั้งรุ่นใหม่ผ่านช่องทางทางการ";
+    "native updater is turned off on this PC by ORCA_CONSOLE_ENABLE_NATIVE_UPDATER; \
+     เครื่องนี้ปิดการอัปเดตในแอปไว้ กรุณาโหลดตัวติดตั้งรุ่นใหม่จาก GitHub Releases";
+/// Wait after the window opens before the first quiet check, then once a day.
+const UPDATE_NOTICE_DELAY: Duration = Duration::from_secs(20);
+const UPDATE_NOTICE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UpdaterGateRefusal {
@@ -74,27 +82,29 @@ impl UpdaterGateRefusal {
     }
 }
 
-/// Pure gate decision: only the exact opt-in value `1` opens the gate.
-/// Missing, empty, non-UTF8 or any other value fails closed.
+/// Pure gate decision: open when the flag is missing or exactly `1`.
+/// Empty, non-UTF8 or any other value closes the gate.
 pub fn updater_gate_from_flag(flag: Option<&str>) -> Result<(), UpdaterGateRefusal> {
-    if flag == Some("1") {
-        Ok(())
-    } else {
-        Err(UpdaterGateRefusal {
+    match flag {
+        None | Some("1") => Ok(()),
+        Some(_) => Err(UpdaterGateRefusal {
             code: UPDATER_SUSPENDED_CODE,
             message: UPDATER_SUSPENDED_MESSAGE,
-        })
+        }),
     }
 }
 
-/// Runtime gate used by every native updater entry point. Default is OFF.
+/// Runtime gate used by every native updater entry point.
 pub fn updater_gate() -> Result<(), UpdaterGateRefusal> {
-    let flag = std::env::var(NATIVE_UPDATER_OPT_IN_ENV).ok();
-    updater_gate_from_flag(flag.as_deref())
+    match std::env::var(NATIVE_UPDATER_ENV) {
+        Ok(flag) => updater_gate_from_flag(Some(&flag)),
+        Err(std::env::VarError::NotPresent) => updater_gate_from_flag(None),
+        Err(std::env::VarError::NotUnicode(_)) => updater_gate_from_flag(Some("")),
+    }
 }
 
-/// Show the migration-safety refusal and return the structured error when the
-/// H-2 gate is closed. Never touches the updater plugin or update feed.
+/// Show the refusal and return the structured error when the H-2 gate is closed.
+/// Never touches the updater plugin or update feed.
 fn refuse_update_when_suspended(app: &AppHandle) -> Option<String> {
     let Err(refusal) = updater_gate() else {
         return None;
@@ -264,9 +274,8 @@ fn failed_backend_restart_keeps_tray_reset_retry_available_and_second_click_is_s
 
 #[cfg(test)]
 #[test]
-fn updater_gate_defaults_to_suspended_and_requires_exact_opt_in() {
+fn updater_gate_is_open_by_default_and_closes_on_any_other_value() {
     for flag in [
-        None,
         Some(""),
         Some("0"),
         Some("false"),
@@ -275,19 +284,20 @@ fn updater_gate_defaults_to_suspended_and_requires_exact_opt_in() {
         Some(" 1"),
         Some("1 "),
     ] {
-        let refusal = updater_gate_from_flag(flag).expect_err("gate must fail closed");
+        let refusal = updater_gate_from_flag(flag).expect_err("gate must close");
         assert_eq!(refusal.code, UPDATER_SUSPENDED_CODE);
         assert_eq!(refusal.message, UPDATER_SUSPENDED_MESSAGE);
         let structured = refusal.structured_error();
         assert!(structured.starts_with("UPDATER_SUSPENDED: "));
-        assert!(structured.contains("migration-safety"));
+        assert!(structured.contains(NATIVE_UPDATER_ENV));
     }
+    assert_eq!(updater_gate_from_flag(None), Ok(()));
     assert_eq!(updater_gate_from_flag(Some("1")), Ok(()));
 }
 
 #[cfg(test)]
 #[test]
-fn updater_gate_blocks_feed_access_and_install_unless_opted_in() {
+fn updater_gate_blocks_feed_access_and_install_when_turned_off() {
     let source = include_str!("lib.rs");
 
     let helper = rust_function_body(
@@ -297,7 +307,8 @@ fn updater_gate_blocks_feed_access_and_install_unless_opted_in() {
     let helper_gate = helper.find("updater_gate()").expect("helper checks the gate");
     let helper_dialog = helper.find("show_dialog(").expect("helper reports the refusal");
     assert!(helper_gate < helper_dialog, "refusal must be decided before showing anything");
-    assert!(!helper.contains("app.updater()"));
+    assert!(!helper.contains("app.updater"));
+    assert!(!helper.contains("build_updater"));
     assert!(!helper.contains("download_and_install"));
 
     let command = rust_function_body(
@@ -326,7 +337,7 @@ fn updater_gate_blocks_feed_access_and_install_unless_opted_in() {
         .map(|(index, _)| index)
         .collect();
     assert!(gate_positions.len() >= 3, "gate must guard entry, feed check and install");
-    let plugin_pos = prompt.find("app.updater()").expect("updater initialization");
+    let plugin_pos = prompt.find("build_updater(&app)").expect("updater initialization");
     let check_pos = prompt.find("updater.check().await").expect("feed check");
     let confirm_pos = prompt.find("if !confirmed").expect("confirmation branch");
     let install_pos = prompt.find("download_and_install").expect("install call");
@@ -345,7 +356,39 @@ fn updater_gate_blocks_feed_access_and_install_unless_opted_in() {
     let plugin_registration = run_body
         .find("tauri_plugin_updater::Builder::new()")
         .expect("updater plugin registration");
-    assert!(plugin_gate < plugin_registration, "updater plugin must not initialize by default");
+    assert!(plugin_gate < plugin_registration, "updater plugin must not initialize when turned off");
+
+    let notice = rust_function_body(source, concat!("fn start_update_notice", "(app: AppHandle)"));
+    let notice_gate = notice.find("updater_gate().is_err()").expect("quiet check is gated");
+    let notice_check = notice.find("refresh_available_update").expect("quiet check");
+    assert!(notice_gate < notice_check, "quiet check must be gated first");
+    assert!(notice.contains("is_production_release"), "only an installed release checks by itself");
+    let refresh = rust_function_body(
+        source,
+        concat!("async fn refresh_available_update", "(app: &AppHandle)"),
+    );
+    assert!(!refresh.contains("install"), "the quiet check must never install");
+    assert!(!refresh.contains("download"), "the quiet check must never download");
+}
+
+/// Windows ends the process inside `download_and_install`, so the backend has to
+/// stop in the hook that runs before the installer starts, not after the call.
+#[cfg(test)]
+#[test]
+fn update_stops_the_backend_before_the_installer_and_recovers_when_it_fails() {
+    let source = include_str!("lib.rs");
+    let builder = rust_function_body(source, concat!("fn build_updater", "(app: &AppHandle)"));
+    let hook = builder.find("on_before_exit(").expect("exit hook");
+    let stop = builder.find("shutdown_backend(").expect("hook stops the backend");
+    let cleanup = builder.find("cleanup_before_exit()").expect("hook keeps the plugin default cleanup");
+    let build = builder.find(".build()").expect("builder is built");
+    assert!(hook < stop && stop < cleanup && cleanup < build);
+
+    let prompt = rust_function_body(source, concat!("pub fn prompt_update_check", "(app: AppHandle)"));
+    let install = prompt.find("download_and_install").expect("install call");
+    let stopped = prompt.find("exiting.load(").expect("failure path checks whether the backend stopped");
+    let restart = prompt.find("app.restart()").expect("failure path restarts this version");
+    assert!(install < stopped && stopped < restart);
 }
 
 fn show_node_missing_and_exit(app: &AppHandle) {
@@ -406,6 +449,7 @@ const REMOTE_PERMISSIONS: &[&str] = &[
     "allow-desktop-autostart-get",
     "allow-desktop-autostart-set",
     "allow-desktop-prompt-update-check",
+    "allow-desktop-available-update",
     "allow-desktop-open-data-dir",
 ];
 
@@ -452,6 +496,7 @@ fn webview_capability_only_grants_the_ui_wrappers_at_the_backend_origin() {
             "allow-desktop-autostart-get",
             "allow-desktop-autostart-set",
             "allow-desktop-prompt-update-check",
+            "allow-desktop-available-update",
             "allow-desktop-open-data-dir",
         ])
     );
@@ -472,6 +517,7 @@ fn webview_capability_only_grants_the_ui_wrappers_at_the_backend_origin() {
         "desktop_autostart_get",
         "desktop_autostart_set",
         "desktop_prompt_update_check",
+        "desktop_available_update",
         "desktop_open_data_dir",
     ] {
         assert!(authority
@@ -660,6 +706,7 @@ fn bootstrap(app: AppHandle) {
     grant_loopback_remote_capability(&app, port);
     tray::refresh(&app);
     open_main_window(app.clone(), port);
+    start_update_notice(app);
 }
 
 #[tauri::command]
@@ -736,17 +783,101 @@ async fn desktop_open_data_dir(app: AppHandle) -> Result<(), String> {
     open_directory(&app, &data_dir)
 }
 
-/// ตรวจหาอัปเดตแบบมี Dialog ภาษาไทย (ใช้จากเมนู System Tray)
+/// รุ่นใหม่ที่รออยู่ ถ้ามี (อ่านอย่างเดียว ไม่ตรวจและไม่ลงอะไร)
+#[tauri::command]
+fn desktop_available_update(state: tauri::State<'_, AppState>) -> Option<String> {
+    state
+        .available_update
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
+}
+
+/// ตัวอัปเดตที่ปิด Backend ให้เรียบร้อยก่อนเปิดตัวติดตั้ง
+///
+/// บน Windows ปลั๊กอินเรียก `std::process::exit(0)` ทันทีที่เปิดตัวติดตั้งได้ โค้ดหลัง
+/// `download_and_install` จึงไม่ถูกเรียก การตั้ง hook เองจะแทน hook เดิมของปลั๊กอิน
+/// จึงต้องเรียก `cleanup_before_exit` ต่อด้วย
+fn build_updater(app: &AppHandle) -> tauri_plugin_updater::Result<tauri_plugin_updater::Updater> {
+    let hook_app = app.clone();
+    app.updater_builder()
+        .on_before_exit(move || {
+            shutdown_backend(&hook_app);
+            hook_app.cleanup_before_exit();
+        })
+        .build()
+}
+
+/// ถาม feed เงียบ ๆ ว่ามีรุ่นใหม่ไหม จำไว้แค่เลขรุ่น ไม่โหลดและไม่ลง
+async fn refresh_available_update(app: &AppHandle) {
+    let found = match app.updater() {
+        Ok(updater) => match updater.check().await {
+            Ok(update) => update.map(|update| update.version),
+            Err(error) => {
+                eprintln!("quiet update check failed: {error}");
+                return;
+            }
+        },
+        Err(error) => {
+            eprintln!("updater init failed: {error}");
+            return;
+        }
+    };
+    let state = app.state::<AppState>();
+    let mut available = state
+        .available_update
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *available = found;
+}
+
+/// ตรวจเงียบ ๆ หลังเปิดหน้าต่าง แล้ววันละครั้ง เฉพาะตัวที่ติดตั้งจริงและไม่ได้ปิดอัปเดตไว้
+fn start_update_notice(app: AppHandle) {
+    if updater_gate().is_err()
+        || !server_manager::is_production_release(tauri::is_dev(), cfg!(debug_assertions))
+    {
+        return;
+    }
+    if server_manager::REHEARSAL {
+        prompt_update_check(app);
+        return;
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(UPDATE_NOTICE_DELAY);
+        loop {
+            tauri::async_runtime::block_on(refresh_available_update(&app));
+            std::thread::sleep(UPDATE_NOTICE_INTERVAL);
+        }
+    });
+}
+
+/// คืนสิทธิ์กดอัปเดตเมื่อจบทุกทาง
+struct UpdatingGuard(AppHandle);
+
+impl Drop for UpdatingGuard {
+    fn drop(&mut self) {
+        self.0
+            .state::<AppState>()
+            .updating
+            .store(false, Ordering::SeqCst);
+    }
+}
+
+/// ตรวจหาอัปเดตแบบมี Dialog ภาษาไทย (ใช้จากเมนู System Tray และหน้าตั้งค่า)
 pub fn prompt_update_check(app: AppHandle) {
     if refuse_update_when_suspended(&app).is_some() {
         return;
     }
+    if app.state::<AppState>().updating.swap(true, Ordering::SeqCst) {
+        return;
+    }
     tauri::async_runtime::spawn(async move {
-        // H-2 fail-closed gate: re-check before touching the plugin or feed.
+        let _guard = UpdatingGuard(app.clone());
+        // H-2 gate: re-check before touching the plugin or feed.
         if refuse_update_when_suspended(&app).is_some() {
             return;
         }
-        let updater = match app.updater() {
+        let updater = match build_updater(&app) {
             Ok(updater) => updater,
             Err(error) => {
                 eprintln!("updater init failed: {error}");
@@ -764,7 +895,8 @@ pub fn prompt_update_check(app: AppHandle) {
             Ok(Some(update)) => {
                 let version = update.version.clone();
                 let dialog_app = app.clone();
-                let confirmed = tauri::async_runtime::spawn_blocking(move || {
+                // ตัวซ้อมอัปเดตไม่มีคนนั่งกด ตัวจริงถามเจ้าของทุกครั้ง
+                let confirmed = server_manager::REHEARSAL || tauri::async_runtime::spawn_blocking(move || {
                     dialog_app
                         .dialog()
                         .message(format!(
@@ -791,16 +923,20 @@ pub fn prompt_update_check(app: AppHandle) {
                     .await
                 {
                     eprintln!("update install failed: {error}");
+                    // hook ปิด Backend ไปแล้วแต่ตัวติดตั้งไม่เปิด: เปิดรุ่นเดิมกลับมาทำงานต่อ
+                    if app.state::<AppState>().exiting.load(Ordering::SeqCst) {
+                        app.restart();
+                    }
                     show_dialog(
                         &app,
                         "Orca Agentic Bot Console • อัปเดตโปรแกรม",
-                        "ติดตั้งอัปเดตไม่สำเร็จ กรุณาลองใหม่อีกครั้งภายหลัง",
+                        "ติดตั้งอัปเดตไม่สำเร็จ รุ่นเดิมยังใช้ได้ตามปกติ กรุณาลองใหม่อีกครั้งภายหลัง",
                         MessageDialogKind::Error,
                     );
                     return;
                 }
 
-                // ปิด node.exe ให้ปล่อยพอร์ต loopback ก่อน binary ใหม่เริ่มทำงาน
+                // Windows ไม่มาถึงบรรทัดนี้ (โปรแกรมปิดตัวเองตอนเปิดตัวติดตั้ง) แพลตฟอร์มอื่นรีสตาร์ทเอง
                 shutdown_backend(&app);
                 app.restart();
             }
@@ -1108,8 +1244,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init());
 
-    // H-2 fail-closed gate: do not even initialize updater commands unless
-    // the explicit opt-in flag is set. Default build/runtime is OFF.
+    // H-2 gate: when the owner turned the updater off on this PC, do not even
+    // initialize the plugin.
     let builder = if updater_gate().is_ok() {
         builder.plugin(tauri_plugin_updater::Builder::new().build())
     } else {
@@ -1129,11 +1265,14 @@ pub fn run() {
             start_minimized,
             exiting: AtomicBool::new(false),
             resetting_password: AtomicBool::new(false),
+            updating: AtomicBool::new(false),
+            available_update: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
             desktop_autostart_get,
             desktop_autostart_set,
             desktop_prompt_update_check,
+            desktop_available_update,
             desktop_open_data_dir
         ])
         .setup(|app| {

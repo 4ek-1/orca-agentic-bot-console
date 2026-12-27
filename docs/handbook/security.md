@@ -72,8 +72,10 @@ Routes ที่ประกาศ `loopbackOnly` ใน `API_ROUTES`:
   Sensitive OABC reads/previews ต้องมี single-use operation-bound `x-oabc-reauth` grant จาก
   `POST /api/oabc/owner-reauth` (TTL 30 วินาที ผูก session + credential + operation; preview ยังรับ `currentPassword`);
   `/api/oabc/snapshot` และ `/api/oabc/events` เป็น direct-loopback only (`403 PC_ONLY_ACTION`); quota write ต้องมี
-  `expectedRelationRevision` 64 hex และ flag `quotaPolicyWrite` (default OFF); native updater ถูก gate ด้วย
-  `ORCA_CONSOLE_ENABLE_NATIVE_UPDATER=1` (ค่า `1` เท่านั้น, default OFF/suspended).
+  `expectedRelationRevision` 64 hex และ flag `quotaPolicyWrite` (default OFF); native updater เปิดเป็นค่าเริ่มต้น
+  ตั้งแต่ 2.1.0: ติดตั้งเฉพาะรุ่นที่ใหม่กว่าและลายเซ็นตรงกับ public key ใน `tauri.conf.json` หลังเจ้าของกดยืนยันในหน้าต่างของ Windows;
+  ตั้ง `ORCA_CONSOLE_ENABLE_NATIVE_UPDATER` เป็นค่าอื่นที่ไม่ใช่ `1` เพื่อปิด (รวมค่าว่าง) แล้วจะไม่ติดต่อ feed เลย.
+  รุ่นติดตั้งอ่าน `latest.json` จาก GitHub หลังเปิด 20 วินาทีและทุก 24 ชั่วโมง โดยไม่ส่งข้อมูลของเจ้าของ (GitHub เห็น IP ตามปกติ).
   Preview/recovery `lineDiff` เก็บเฉพาะ bounded safe metadata และ `redacted: true` มี `text` ไม่ได้;
   `binding.physicalHome` เป็น opaque `home_<64 hex>` token; `GET /api/oabc/bots` และ
   `GET /api/oabc/backup/packs` คืนเฉพาะ safe metadata และไม่คืน raw path; `notifyWindowsOnFailure`
@@ -343,7 +345,7 @@ Gate 0 ตรวจคำขอ loopback ที่มี proxy header ก่อ�
   เข้ามาได้ และ descendant/reader thread อาจมีอายุยาวกว่า probe — จึงไม่ใช่ hard real-time guarantee)
 - Windows shell เรียก Node จาก Program Files ที่ Windows ระบุและ Explorer จากโฟลเดอร์ระบบ.
   รุ่นติดตั้งโหลด backend จาก resource bundle. WebView `main` ที่ HTTP loopback พอร์ตจริงเรียกได้เฉพาะ
-  4 Rust wrappers (`desktop_autostart_get`, `desktop_autostart_set`, `desktop_prompt_update_check`, `desktop_open_data_dir`)
+  5 Rust wrappers (`desktop_autostart_get`, `desktop_autostart_set`, `desktop_prompt_update_check`, `desktop_available_update`, `desktop_open_data_dir`)
   และไม่มี IPC command สำหรับรีเซ็ตรหัสผ่าน.
 - ห้าม commit secret, token, อีเมลจริง, IP จริง, path ส่วนตัว; signing key อยู่นอก repo
 - ส่ง `Content-Security-Policy` แบบเข้มงวดทุก response (`src/server-v2.ts`) และ `src-tauri/tauri.conf.json`

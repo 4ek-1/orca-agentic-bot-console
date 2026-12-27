@@ -8,6 +8,7 @@ fn main() {
             "desktop_autostart_get",
             "desktop_autostart_set",
             "desktop_prompt_update_check",
+            "desktop_available_update",
             "desktop_open_data_dir",
         ]));
     tauri_build::try_build(attributes).expect("failed to run tauri-build");

@@ -2660,6 +2660,7 @@ test('real browser interaction enforces per-action owner re-auth for public mode
 
     // ----- Legacy UI (public/app.js): per-action password modal ---------------
     at('Legacy settings open');
+    await evaluateInPage(cdp, 'window.OrcaSettingsPanel.phoneOnHold = false'); // phone use is on hold in the UI
     await clickSelector(cdp, '#oabcComing [data-action="open-legacy"][data-legacy-tab="settings"]');
     await waitForExpression(
       cdp,
@@ -5641,9 +5642,25 @@ test('P3-7 F1/NEW-C: legacy Settings renders with Tailscale and Cloudflare not r
       assertNoRuntimeFailure(lang);
       return html;
     };
+    const thai = /[\u0E00-\u0E7F]/;
+
+    // 2.1.0 keeps phone use on hold: one note instead of the two phone sections,
+    // unless a door is open or a phone is still paired.
+    const heldEn = render('en');
+    assert.match(heldEn, /data-phone-on-hold/);
+    assert.doesNotMatch(heldEn, /Remote access from a phone|data-save-mode/);
+    assert.equal(thai.test(heldEn), false, 'the EN hold note must be Thai-free');
+    assert.match(render('th'), /พักไว้ รอแอป Android/);
+    App.devices = () => [{ id: 'd1', name: 'Phone', createdAt: new Date().toISOString() }];
+    assert.doesNotMatch(render('en'), /data-phone-on-hold/, 'a paired phone can still be removed');
+    App.devices = () => [];
+    App.remoteStatus = () => ({ ...originalRemoteStatus(), mode: 'tailscale-funnel' });
+    assert.match(render('en'), /data-save-mode/, 'an open door can still be closed');
+    App.remoteStatus = originalRemoteStatus;
+    sandbox.OrcaSettingsPanel.phoneOnHold = false;
+
     const en = render('en');
     const th = render('th');
-    const thai = /[\u0E00-\u0E7F]/;
     assert.equal(thai.test(en), false, 'EN legacy Settings with Tailscale/Cloudflare not ready must be Thai-free');
     assert.match(en, /Remote access from a phone/);
     assert.match(th, /การเข้าถึงจากมือถือระยะไกล|ช่องทางเข้าถึงจากมือถือระยะไกล/);

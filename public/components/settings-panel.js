@@ -9,6 +9,9 @@
 (function (global) {
   'use strict';
 
+  // Phone use is on hold until the Android app: while no door is open and no phone is paired,
+  // the two phone sections become one note. OrcaSettingsPanel.phoneOnHold = false brings them back;
+  // it only changes what is shown, the server decides what is allowed.
   var MODE_ORDER = ['tailscale-funnel', 'tailscale-serve', 'cloudflare-tunnel', 'off'];
   var MODE_META = {
     'tailscale-funnel': {
@@ -497,6 +500,20 @@
       '</section>';
   }
 
+  function phoneOnHold(app, status) {
+    var doors = (status && status.mismatchDoors && status.mismatchDoors.unexpected) || [];
+    return global.OrcaSettingsPanel.phoneOnHold && app.canManage() && ((status && status.mode) || 'off') === 'off' &&
+      !(Array.isArray(doors) && doors.length) && !app.remoteError && !app.devices().length;
+  }
+
+  function holdSection(app) {
+    return '<section class="settings-section" aria-labelledby="remoteTitle">' +
+      '<div class="card-head"><h2 id="remoteTitle">' + panelT(app, '2. Phone', '2. มือถือ') + '</h2></div>' +
+      '<p class="hint" data-phone-on-hold>' + panelT(app,
+        'On hold until the Android app. For now, use the console on this PC.',
+        'พักไว้ รอแอป Android ตอนนี้ใช้บนคอมเครื่องนี้') + '</p></section>';
+  }
+
   function devicesSection(app) {
     var canManage = app.canManage();
     var devices = app.devices();
@@ -649,8 +666,10 @@
 
       (canEditPaths ? quotaPolicyCard(app) : quotaReadOnlyCard(app)) +
 
-      '<div class="card settings-section">' + remoteSection(app, status) + '</div>' +
-      '<div class="card settings-section">' + devicesSection(app) + '</div>' +
+      (phoneOnHold(app, status)
+        ? '<div class="card settings-section">' + holdSection(app) + '</div>'
+        : '<div class="card settings-section">' + remoteSection(app, status) + '</div>' +
+          '<div class="card settings-section">' + devicesSection(app) + '</div>') +
       (app.isDesktop() ? '<div class="card settings-section">' + windowsSection(app) + '</div>' : '') +
       '<div class="card settings-section">' + securitySection(app) + '</div>' +
       '<div class="card settings-section" data-backup-workspace>' + renderBackupWorkspace(app) + '</div>' +
@@ -3940,6 +3959,7 @@
 
   global.OrcaSettingsPanel = {
     render: render,
+    phoneOnHold: true,
     // F6: exposed so a test can pin the client copy to the server vocabulary.
     publicProviderLabels: PUBLIC_PROVIDER_LABELS,
     // Part F (item 390) pure helpers for focused UI tests.

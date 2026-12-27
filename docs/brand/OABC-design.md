@@ -80,11 +80,11 @@ unchanged.
 | Light / dark logo | `public/assets/brand/OABC-logo-{light,dark}.svg` and `.png` | PNG at 3× (1680 × 1320) |
 | App icon | `public/assets/brand/OABC-app-icon.svg` and `.png` | 512 × 512 PNG, the pixel orca from `public/next/logo.js` |
 | Web favicon | `public/favicon.ico` | 32 × 32 single-image ICO drawn with `OABC-app-icon.png` (see below) |
-| Splash backdrop | `public/assets/brand/OABC-splash-{light,dark}.svg` and `.png` | 1280 × 800, logo at 280 px |
+| Splash backdrop | `public/assets/brand/OABC-splash-{light,dark}.svg` and `.png` | 1280 × 800, pixel orca at 306 px (6 px per dot) with the accent bar |
 | Windows app / installer icon | `src-tauri/icons/icon.ico` | 16/24/32/48/64/128/256 px |
 | Windows PNG icon set | `src-tauri/icons/icon.png`, `32x32.png`, `128x128.png`, `128x128@2x.png` | 512/32/128/256 px |
 | Tray icons | `src-tauri/icons/tray-{16,24,32}.png` | transparent PNG per DPI, drawn dot for dot at each size |
-| GitHub social preview | `docs/brand/github-social-preview.png` | 1280 × 640, dark logo on Deep Ink |
+| GitHub social preview | `docs/brand/github-social-preview.png` | 1280 × 640, pixel orca at 408 px (8 px per dot) on Deep Ink with the accent bar |
 | Space Grotesk variable font | `public/assets/fonts/SpaceGrotesk-VariableFont_wght.ttf` | Google Fonts `ofl/spacegrotesk` |
 | Font licence | `public/assets/fonts/SpaceGrotesk-OFL.txt` | SIL OFL 1.1 |
 | Chakra Petch 500/600/700 (new page only) | `public/assets/fonts/ChakraPetch-{Medium,SemiBold,Bold}.ttf`, `ChakraPetch-OFL.txt` | Google Fonts `ofl/chakrapetch`, SIL OFL 1.1 |
@@ -106,8 +106,8 @@ bytes are shipped unchanged in `public/assets/fonts/`.
   `c2a91aef016e0d37e6384807c3f23948b4fe8187ee2572dc483f440b1041d470`.
 - Output: a single-entry 32 × 32 32-bit BGRA ICO, SHA-256
   `6bccde8b37f79e0ce1c6f8d5518e7d322acd2634fddfe9e940cbf9e9bb3ad314`.
-- It replaces the earlier "ABC in a ring" icon. The light and dark logos and the
-  splash images still show that earlier mark and are used by the previous page only.
+- It replaces the earlier "ABC in a ring" icon. The light and dark logos
+  still show that earlier mark and are used by the previous page only.
 
 ## License, ownership and disclaimer
 

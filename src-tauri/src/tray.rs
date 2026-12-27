@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
@@ -95,6 +95,11 @@ pub fn copy_link_label(has_url: bool) -> &'static str {
     }
 }
 
+/// รายการคัดลอกลิงก์มีเฉพาะเมื่อโหมดระยะไกลเปิดอยู่ (ค่าที่ไม่รู้จักถือว่าปิด)
+pub fn shows_copy_link(mode: &str) -> bool {
+    matches!(mode, "tailscale-funnel" | "tailscale-serve" | "cloudflare-tunnel")
+}
+
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     if app.tray_by_id(TRAY_ID).is_some() {
         return Ok(());
@@ -150,21 +155,27 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let quit_item = MenuItem::with_id(app, MENU_QUIT, "ออกจากโปรแกรม", true, None::<&str>)?;
 
-    let menu = Menu::with_items(
-        app,
-        &[
-            &open_item,
-            &status_item,
-            &copy_item,
-            &update_item,
-            &PredefinedMenuItem::separator(app)?,
-            &autostart_item,
-            &PredefinedMenuItem::separator(app)?,
-            &reset_password_item,
-            &PredefinedMenuItem::separator(app)?,
-            &quit_item,
-        ],
-    )?;
+    let separators = [
+        PredefinedMenuItem::separator(app)?,
+        PredefinedMenuItem::separator(app)?,
+        PredefinedMenuItem::separator(app)?,
+    ];
+    let mut items: Vec<&dyn IsMenuItem<tauri::Wry>> = vec![&open_item, &status_item];
+    // การใช้ผ่านมือถือพักไว้รอแอป Android จึงมีรายการนี้เฉพาะเครื่องที่เปิดทางเข้าไว้อยู่แล้ว
+    let snapshot = server_manager::read_remote_access_snapshot(&server_manager::resolve_data_dir());
+    if shows_copy_link(&snapshot.mode) {
+        items.push(&copy_item);
+    }
+    items.extend([
+        &update_item as &dyn IsMenuItem<tauri::Wry>,
+        &separators[0],
+        &autostart_item,
+        &separators[1],
+        &reset_password_item,
+        &separators[2],
+        &quit_item,
+    ]);
+    let menu = Menu::with_items(app, &items)?;
 
     app.manage(TrayHandles {
         status: status_item,
@@ -299,6 +310,15 @@ mod tests {
     fn copy_link_disabled_without_url() {
         assert_eq!(copy_link_label(true), "คัดลอกลิงก์สำหรับมือถือ");
         assert!(copy_link_label(false).contains("เปิดโหมดระยะไกลก่อน"));
+    }
+
+    #[test]
+    fn copy_link_is_listed_only_while_a_remote_mode_is_on() {
+        assert!(!shows_copy_link("off"));
+        assert!(!shows_copy_link("unknown"));
+        for mode in ["tailscale-funnel", "tailscale-serve", "cloudflare-tunnel"] {
+            assert!(shows_copy_link(mode));
+        }
     }
 
     #[test]

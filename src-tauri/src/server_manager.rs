@@ -26,7 +26,13 @@ pub const NODE_MISSING_MESSAGE: &str = "ไม่พบ Node.js 22 LTS ขึ้
 pub const SERVER_START_FAILED_MESSAGE: &str = "ไม่สามารถเริ่มเซิร์ฟเวอร์ภายในของ Orca Agentic Bot Console ได้ หากมีโปรแกรมอื่นใช้พอร์ตที่ตั้งไว้ ให้ปิดโปรแกรมนั้นหรือเปลี่ยนพอร์ตใน Settings แล้วลองใหม่ หากยังเริ่มไม่ได้ ให้ปิด Orca Agentic Bot Console และ backend ทุกตัว แล้วตรวจสอบบันทึกข้อผิดพลาดในโฟลเดอร์ข้อมูล";
 
 pub const MIN_NODE_MAJOR: u32 = 22;
-pub const DEFAULT_PORT: u16 = 3000;
+pub const DEFAULT_PORT: u16 = if REHEARSAL { 34170 } else { 3000 };
+
+/// True only in the throwaway build made by `tools/update-rehearsal.mjs`
+/// (cargo feature `rehearsal`, off by default). That build is a separate app
+/// that never touches the owner's data, port or remote access.
+pub const REHEARSAL: bool = cfg!(feature = "rehearsal");
+const REHEARSAL_DATA_DIR: &str = "OABC Update Rehearsal Data";
 pub const HEALTH_POLL_INTERVAL: Duration = Duration::from_millis(200);
 const BACKEND_STDERR_MAX_BYTES: usize = 64 * 1024;
 const BACKEND_STDERR_QUEUE_DEPTH: usize = 32;
@@ -263,7 +269,16 @@ pub fn find_node() -> Result<NodeInfo, String> {
 /// ลำดับความสำคัญของโฟลเดอร์ข้อมูล:
 /// 1) `ORCA_CONSOLE_DATA_DIR` หรือ `DATA_DIR`
 /// 2) `%USERPROFILE%\.orca\console-data`
+///
+/// ตัวซ้อมอัปเดต (`REHEARSAL`) ใช้โฟลเดอร์ของตัวเองเสมอ เพราะตัวติดตั้งเปิดโปรแกรมกลับโดยไม่ส่งต่อ
+/// ตัวแปรแวดล้อม จึงพึ่ง override ไม่ได้
 pub fn resolve_data_dir() -> PathBuf {
+    if REHEARSAL {
+        return env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(env::temp_dir)
+            .join(REHEARSAL_DATA_DIR);
+    }
     for key in ["ORCA_CONSOLE_DATA_DIR", "DATA_DIR"] {
         if let Ok(value) = env::var(key) {
             let trimmed = value.trim();
@@ -1043,7 +1058,7 @@ pub fn desktop_dev_env_value(is_dev: bool, debug_assertions: bool) -> &'static s
 /// True when the app was launched with an explicit data-dir override. The
 /// installed marker is only stamped for the default canonical location.
 pub fn has_explicit_data_dir_override() -> bool {
-    ["ORCA_CONSOLE_DATA_DIR", "DATA_DIR"].iter().any(|key| {
+    REHEARSAL || ["ORCA_CONSOLE_DATA_DIR", "DATA_DIR"].iter().any(|key| {
         env::var(key)
             .map(|value| !value.trim().is_empty())
             .unwrap_or(false)

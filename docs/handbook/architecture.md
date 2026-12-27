@@ -1,6 +1,6 @@
 # Orca Console — Architecture and data flow
 
-คู่มือส่วนนี้อธิบายโค้ดจริง (เวอร์ชัน 2.0.0) สำหรับคนหรือ AI ที่จะทำงานต่อ
+คู่มือส่วนนี้อธิบายโค้ดจริง (เวอร์ชัน 2.1.0) สำหรับคนหรือ AI ที่จะทำงานต่อ
 `docs/design/` เป็นเพียงพื้นหลัง หากโค้ดกับแบบไม่ตรงกัน ให้ยึดโค้ดและบันทึกส่วนต่างไว้ใน
 [`known-issues.md`](./known-issues.md)
 
@@ -24,7 +24,9 @@ Orca Console เป็น **หน้าจัดการทีมเอเจ�
 - อ่าน **รายชื่อแผนก/บอท** จาก `orca bot list --json` ผสานกับ `departments.json` ของซันเดย์
   และ `departments-config.json` ของแอป (แผนกที่ซ่อน/เปลี่ยนชื่อ/เพิ่มเอง/แคชรายชื่อบอท)
 - อ่าน **โควตา** จากไฟล์ของซันเดย์แบบ read-only และจัดลำดับ Auto-pick โดยไม่ hardcode ตัวเลขเกณฑ์
-- **จับคู่มือถือ** ด้วยรหัสใช้ครั้งเดียว + QR ที่สร้างเองในเครื่อง แล้วออก per-device pass
+- **จับคู่มือถือ** ด้วยรหัสใช้ครั้งเดียว + QR ที่สร้างเองในเครื่อง แล้วออก per-device pass.
+  รุ่น 2.1.0 พักส่วนนี้ไว้ในหน้าเว็บ (`HOLD` ใน `public/next/settings.js`, `phoneOnHold` ใน `public/components/settings-panel.js`)
+  จนกว่าจะมีแอป Android; ฝั่งเซิร์ฟเวอร์และการป้องกันยังอยู่ครบ และยังปิดทางเข้าหรือถอดเครื่องที่จับคู่ค้างได้
   (เก็บเฉพาะ SHA-256 hash)
 - **4 ช่องทางระยะไกล**: `off`, `tailscale-funnel`, `tailscale-serve`, `cloudflare-tunnel`
   (Named Tunnel + Access เท่านั้น; ปฏิเสธ Quick Tunnel)
@@ -288,10 +290,11 @@ Frontend ไม่มี build step: `npm run build` แปลงเฉพาะ
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `src-tauri/src/main.rs` | เรียก `orca_console_lib::run()`; ซ่อนหน้าต่างคอนโซลใน release |
-| `src-tauri/src/lib.rs` | bootstrap ทั้งหมด: ตรวจ Node, เตรียม data dir, spawn backend, poll health, เปิด WebView2, 4 Tauri commands (`desktop_autostart_get`, `desktop_autostart_set`, `desktop_prompt_update_check`, `desktop_open_data_dir`), `prompt_password_reset` จาก Tray เท่านั้น (ไม่เป็น IPC command; หยุด child, รัน CLI, รองรับ exit code `6`, แล้วรีสตาร์ตกลับบน `state.port` เดิม), single-instance, ปิดหน้าต่าง = ซ่อนลง Tray, ออกจากโปรแกรม = ปิด backend |
+| `src-tauri/src/lib.rs` | bootstrap ทั้งหมด: ตรวจ Node, เตรียม data dir, spawn backend, poll health, เปิด WebView2, 5 Tauri commands (`desktop_autostart_get`, `desktop_autostart_set`, `desktop_prompt_update_check`, `desktop_available_update`, `desktop_open_data_dir`), อัปเดตในแอป (ถามก่อนติดตั้งทุกครั้ง, `on_before_exit` ปิด backend ก่อนเปิดตัวติดตั้ง, เปิดรุ่นเดิมกลับเมื่อล้มเหลว, รุ่นติดตั้งอ่าน `latest.json` หลังเปิด 20 วินาทีและทุก 24 ชั่วโมงเพื่อบอกว่ามีรุ่นใหม่), `prompt_password_reset` จาก Tray เท่านั้น (ไม่เป็น IPC command; หยุด child, รัน CLI, รองรับ exit code `6`, แล้วรีสตาร์ตกลับบน `state.port` เดิม), single-instance, ปิดหน้าต่าง = ซ่อนลง Tray, ออกจากโปรแกรม = ปิด backend |
 | `src-tauri/src/server_manager.rs` | ตรวจ Node 22+ ที่ตำแหน่งมาตรฐานของ Windows (timeout 5 วินาทีที่เริ่มก่อน `spawn()` ครอบทั้งการรอ child และการเก็บ stdout; poll ไม่นอนเกินเวลาที่เหลือ และ `recv_timeout` ใช้เวลาที่เหลือชุดเดียวกัน; child ที่ค้างถูก `kill()` แล้ว reap แบบ bounded ไม่เกิน 200 ms และไม่เรียก `wait()` แบบไม่จำกัดเมื่อ `kill()` ล้มเหลว; กรณี descendant ถือ stdout หลัง child ตรง exit และถูก reap ไปแล้ว `recv_timeout` เพียงหมดเวลาโดยไม่ kill/reap descendant และไม่ join reader thread; OS `spawn()`/scheduler latency และช่วง reap ~200 ms อาจทำให้เกิน deadline และ descendant/reader thread อาจอยู่ต่อหลัง probe จบ — ไม่ใช่ hard real-time guarantee), resolve backend/data dir, อ่านพอร์ตจาก `settings.json`, `restart_port` (คงพอร์ตที่ฟังอยู่เดิมเมื่อรีสตาร์ตหลังรีเซ็ตเพื่อไม่ให้หลุดจาก tunnel), spawn หลังตรวจพอร์ตว่างด้วย `CREATE_SUSPENDED | CREATE_NO_WINDOW`, ผูกเข้ากับ Windows Job Object แล้ว resume thread แรกเมื่อ suspend count ก่อนหน้าคือ 1, health check ผ่าน TCP + ตรวจ PID ของ child (ตรวจ `dwNumEntries` ให้พอดี buffer และรับเฉพาะแถว 127.0.0.1 ไม่รับ wildcard/LAN), `HEALTH_TIMEOUT` 80 วิ = stager 60 + kill wait 5 + margin 15 (คงที่เดียวกับ Node และมีเทสต์กัน drift), หยุด child พร้อม process tree ผ่าน Windows Job Object แบบ kill-on-close (terminate + รอ root child และ `ActiveProcesses` เป็น 0 ก่อนคืน; assign/resume ไม่ได้ = fail-closed bounded reap), stderr log เปิดตรวจไฟล์ปกติ ปฏิเสธ reparse point และ hard link หลายชื่อ, คง handle เดียวตลอด writer lifetime รวมบรรทัดท้ายที่ไม่มี newline, `run_reset_password_cli` (เรียก `dist/reset-password-cli.js --yes-physical-confirm --json`) |
-| `src-tauri/src/tray.rs` | เมนู System Tray ภาษาไทย: เปิดโปรแกรม, สถานะโหมด + พอร์ตที่กำลังฟังจริง (`state.port`), คัดลอกลิงก์มือถือ, ตรวจอัปเดต, autostart, รีเซ็ตรหัสผ่าน… (`MENU_RESET_PASSWORD`; action refuses with a wait-and-retry message until backend healthcheck succeeds), ออกจากโปรแกรม; รีเฟรชทุก 5 วินาที; ไอคอนเลือก `tray-16/24/32.png` ตาม system DPI |
+| `src-tauri/src/tray.rs` | เมนู System Tray ภาษาไทย: เปิดโปรแกรม, สถานะโหมด + พอร์ตที่กำลังฟังจริง (`state.port`), คัดลอกลิงก์มือถือ (มีเฉพาะเมื่อเปิดโหมดระยะไกลค้างไว้ตอนเริ่มโปรแกรม), ตรวจอัปเดต, autostart, รีเซ็ตรหัสผ่าน… (`MENU_RESET_PASSWORD`; action refuses with a wait-and-retry message until backend healthcheck succeeds), ออกจากโปรแกรม; รีเฟรชทุก 5 วินาที; ไอคอนเลือก `tray-16/24/32.png` ตาม system DPI |
 | `src-tauri/tauri.conf.json` | Config แอป, resource ที่ bundle (`dist/`, `public/`, `package.json` ใน `server/...` และ `THIRD_PARTY_NOTICES.txt`), NSIS per-user installer + WebView2 `downloadBootstrapper`, updater endpoint + public key, `csp: null` |
+| `tools/update-rehearsal.mjs` | ซ้อมอัปเดตในแอปบน Windows ด้วยแอปแยก (cargo feature `rehearsal`): กุญแจ ข้อมูล พอร์ต และชื่อเป็นของตัวเอง ไม่แตะ OABC ที่ติดตั้งอยู่ ดู `release.md` |
 | `src-tauri/build.rs` | ประกาศรายชื่อ Tauri command ให้ permission ถูก generate และสร้าง stub `dist/server.js` เมื่อยังไม่ build |
 | `loopback_remote_capability` ใน `src-tauri/src/lib.rs` | สิทธิ์ IPC แบบ dynamic เฉพาะ WebView `main` และ HTTP loopback origin พอร์ตจริง สำหรับสี่ wrappers ที่ UI ใช้ |
 | `src-tauri/Cargo.toml` | dependencies: Tauri v2 + tray, autostart, clipboard, dialog, single-instance, updater, opener บนแพลตฟอร์มอื่น และ `windows-sys` สำหรับ Windows |
@@ -322,7 +325,7 @@ Frontend ไม่มี build step: `npm run build` แปลงเฉพาะ
 | `src/server-v2.test.ts` | เทสต์ HTTP: Gate 0–3, rate limit/lockout, pairing, PC-only routes, settings paths, backup import, remote access; P3-7 route walk ครอบ route ที่ไม่ใช่ SSE ใน `API_ROUTES` รวม OABC B2 write/backup routes (disabled fixture คาด `403 FEATURE_DISABLED`), ส่วน `oabc-events` SSE ตรวจ two-field frame allowlist แยกใน test เดียวกัน |
 | `src/adapters/adapters.test.ts` | เทสต์ bot/quota/departments/autopick/remote-access ด้วย fake CLI runner |
 | `src-tauri/src/lib.rs`, `server_manager.rs`, `tray.rs` | `#[cfg(test)]` อยู่ในไฟล์ (`cargo test`; จำนวนเทสต์ขึ้นกับ target/cfg) |
-| `src-tauri/src/setup_contract.rs` | contract tests ของ install identity (`com.orca.oabc` / `Orca Agentic Bot Console`, executable `orca-console.exe`, data dir `.orca\console-data` เดิม), per-user NSIS, explicit WebView2 bootstrapper, updater feed pin (`4ek-1/orca-agentic-bot-console` + pubkey ของ OABC updater keypair v2.0.0), การไม่มี static capability และ loopback-only bind (ไม่มี wildcard/LAN/UDP) |
+| `src-tauri/src/setup_contract.rs` | contract tests ของ install identity (`com.orca.oabc` / `Orca Agentic Bot Console`, executable `orca-console.exe`, data dir `.orca\console-data` เดิม), per-user NSIS, explicit WebView2 bootstrapper, updater feed pin (`4ek-1/orca-agentic-bot-console` + pubkey ของ OABC updater keypair v2.0.0), build ปกติไม่เปิด feature `rehearsal`, การไม่มี static capability และ loopback-only bind (ไม่มี wildcard/LAN/UDP) |
 
 ---
 
