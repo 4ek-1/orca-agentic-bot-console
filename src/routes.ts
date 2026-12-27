@@ -1638,7 +1638,8 @@ interface DepartmentsState {
   config: DepartmentsConfig;
 }
 
-async function departmentsState(ctx: ApiRouteContext): Promise<DepartmentsState> {
+/** `fresh` asks Orca for the bots now: the owner pressed refresh, or a department write follows. */
+async function departmentsState(ctx: ApiRouteContext, fresh = false): Promise<DepartmentsState> {
   const settings = await ctx.store.getSettings();
   const configPath = path.join(ctx.store.root, DEPARTMENTS_CONFIG_FILE);
   let config = emptyDepartmentsConfig();
@@ -1653,7 +1654,7 @@ async function departmentsState(ctx: ApiRouteContext): Promise<DepartmentsState>
   let bots: DiscoveredBot[] = [];
   let botListError: string | undefined;
   try {
-    bots = await listBots(ctx.localCliRunner ?? ctx.cliRunner);
+    bots = await listBots(ctx.localCliRunner ?? ctx.cliRunner, fresh);
     for (const bot of bots) {
       registerOutboundRawIdentifier(bot.id, 'bot');
       registerOutboundRawIdentifier(bot.name, 'bot', true);
@@ -4173,7 +4174,7 @@ async function handleSettings(ctx: ApiRouteContext): Promise<void> {
 }
 
 async function handleDepartments(ctx: ApiRouteContext): Promise<void> {
-  const state = await departmentsState(ctx);
+  const state = await departmentsState(ctx, true);
   sendJson(ctx.res, 200, sanitizeDepartmentsState(state));
 }
 
@@ -4185,7 +4186,7 @@ async function handleDepartmentsConfig(ctx: ApiRouteContext): Promise<void> {
   // values. Resolve them back to the raw identifiers the sync adapter matches
   // against, otherwise hide/rename/rebind would silently miss every discovered
   // department.
-  const current = await departmentsState(ctx);
+  const current = await departmentsState(ctx, true);
   const projection = buildDepartmentsProjection(current);
   const hidden = Array.from(new Set(incoming.hidden.map((key) => projection.rawKey(key))));
   const overrides: DepartmentsConfig['overrides'] = {};
@@ -4212,7 +4213,7 @@ async function handleDepartmentsConfig(ctx: ApiRouteContext): Promise<void> {
   };
   const configPath = path.join(ctx.store.root, DEPARTMENTS_CONFIG_FILE);
   await saveDepartmentsConfig(configPath, config);
-  const state = await departmentsState(ctx);
+  const state = await departmentsState(ctx, true);
   sendJson(ctx.res, 200, { ok: true, ...sanitizeDepartmentsState(state) });
 }
 
@@ -4667,6 +4668,9 @@ function rejectRemoteBotWork(ctx: ApiRouteContext): boolean {
   return true;
 }
 
+/** One runner for the server's life: these services outlive the request that made them. */
+const ownerListRunner = (ctx: ApiRouteContext): CliRunner => ctx.localCliRunner ?? localBotsCliRunner(ctx);
+
 /**
  * What every bot is doing and what it asks its owner. The titles and questions
  * are the bot's own words, so they are returned only to the signed-in owner on
@@ -4675,8 +4679,9 @@ function rejectRemoteBotWork(ctx: ApiRouteContext): boolean {
 async function handleOabcBotWork(ctx: ApiRouteContext): Promise<void> {
   if (rejectRemoteBotWork(ctx)) return;
   await registerAllOutboundIdentifiers(ctx);
-  const snapshot = await oabcBotWork(ctx.store, localBotsCliRunner(ctx), ctx.now).readSnapshot({
+  const snapshot = await oabcBotWork(ctx.store, ownerListRunner(ctx), ctx.now).readSnapshot({
     fresh: ctx.url.searchParams.get('fresh') === '1',
+    now: ctx.url.searchParams.get('now') === '1',
     displayName: (bot) => ownerVisibleDisplayName(bot.name, bot.id, departmentKey(bot.name)),
   });
   sendJson(ctx.res, 200, snapshot, { 'cache-control': 'no-store' });
@@ -4691,7 +4696,7 @@ async function handleOabcBotWorkOpen(ctx: ApiRouteContext): Promise<void> {
     sendJson(ctx.res, 400, { ok: false, error: 'ข้อมูลที่ส่งมาไม่ถูกต้อง', code: 'INVALID_INPUT' });
     return;
   }
-  const outcome = await oabcBotWork(ctx.store, localBotsCliRunner(ctx), ctx.now).openChat(key);
+  const outcome = await oabcBotWork(ctx.store, ownerListRunner(ctx), ctx.now).openChat(key);
   if (outcome === 'opened') sendJson(ctx.res, 200, { ok: true });
   else if (outcome === 'not-found') sendJson(ctx.res, 404, { ok: false, error: 'ไม่พบเรื่องนี้แล้ว', code: 'NOT_FOUND' });
   else sendJson(ctx.res, 502, { ok: false, error: 'เปิดแชตใน Orca ไม่ได้', code: 'ORCA_UNAVAILABLE' });
@@ -4742,7 +4747,7 @@ async function handleOabcNames(ctx: ApiRouteContext): Promise<void> {
 /** Projects registered in Orca: names only, never a folder path. */
 async function handleOabcProjects(ctx: ApiRouteContext): Promise<void> {
   if (rejectRemoteBotWork(ctx)) return;
-  const list = await oabcOwnerLists(ctx.store, localBotsCliRunner(ctx), ctx.now)
+  const list = await oabcOwnerLists(ctx.store, ownerListRunner(ctx), ctx.now)
     .readProjects(ctx.url.searchParams.get('fresh') === '1');
   sendJson(ctx.res, 200, list, { 'cache-control': 'no-store' });
 }
@@ -4751,9 +4756,9 @@ async function handleOabcProjects(ctx: ApiRouteContext): Promise<void> {
 async function handleOabcReports(ctx: ApiRouteContext): Promise<void> {
   if (rejectRemoteBotWork(ctx)) return;
   await registerAllOutboundIdentifiers(ctx);
-  const list = await oabcOwnerLists(ctx.store, localBotsCliRunner(ctx), ctx.now).readReports(
+  const list = await oabcOwnerLists(ctx.store, ownerListRunner(ctx), ctx.now).readReports(
     (bot) => ownerVisibleDisplayName(bot.name, bot.id, departmentKey(bot.name)),
-    ctx.url.searchParams.get('fresh') === '1',
+    { fresh: ctx.url.searchParams.get('fresh') === '1', now: ctx.url.searchParams.get('now') === '1' },
   );
   sendJson(ctx.res, 200, list, { 'cache-control': 'no-store' });
 }

@@ -131,7 +131,7 @@ test('a trial copy still reads the real Orca, while an injected runner is kept',
   const injected = fakeOrca({});
   assert.equal(localBotsCliRunner({ cliRunner: injected }), injected);
   const routes = await readFile('src/routes.ts', 'utf8');
-  assert.doesNotMatch(routes, /oabcBotWork\(ctx\.store, ctx\.cliRunner/, 'both routes go through localBotsCliRunner');
+  assert.doesNotMatch(routes, /oabcBotWork\(ctx\.store, ctx\.cliRunner/, 'both routes go through the local runner');
 });
 
 test('local reads use the real Orca in a trial copy, while remote access stays fake there', async () => {

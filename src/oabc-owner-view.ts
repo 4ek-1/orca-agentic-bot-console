@@ -15,19 +15,19 @@
 // Nothing here writes a file, and nothing is cached on disk or logged.
 
 import { createHash } from 'node:crypto';
-import { listBots, parseCliJson, type CliRunner, type DiscoveredBot } from './adapters/orca-cli';
-import { isUnknownCommand, mapLimited, record, text, timestamp } from './oabc-bot-work';
+import { parseCliJson, type CliRunner, type DiscoveredBot } from './adapters/orca-cli';
+import { isUnknownCommand, PerBotReads, readState, record, text, timestamp } from './oabc-bot-work';
 import { opaqueDisplayId } from './oabc-live-read';
 
 export const OABC_OWNER_VIEW_SCHEMA_VERSION = 1;
 const MAX_NAMES = 500;
-const MAX_BOTS = 40;
 const MAX_PROJECTS = 200;
 const REPORTS_PER_BOT = 30;
 const MAX_REPORTS = 200;
-const PARALLEL_READS = 3;
 const TIMEOUT_MS = 8_000;
 const CACHE_MS = 5_000;
+/** Closed work changes slowly and costs one command for each bot. */
+const REPORTS_CACHE_MS = 60_000;
 
 export type OwnerListState = 'ready' | 'partial' | 'unsupported' | 'unavailable';
 
@@ -161,6 +161,8 @@ export interface OwnerReports {
   reports: OwnerReport[];
   /** Bots whose finished work could not be read. */
   unread: string[];
+  /** True while bots are still being read: ask again soon for the rest. */
+  pending: boolean;
   truncated: boolean;
 }
 
@@ -251,22 +253,15 @@ interface RawBotReports {
   unsupported: boolean;
 }
 
-interface RawReports {
-  at: number;
-  rosterFailed: boolean;
-  truncated: boolean;
-  bots: RawBotReports[];
-}
-
 export type OwnerBotName = (bot: DiscoveredBot, opaqueId: string) => string | null;
 
 export class OabcOwnerListService {
   private readonly projects: SharedRead<RawProjects>;
-  private readonly reports: SharedRead<RawReports>;
+  private readonly reports: PerBotReads<RawBotReports>;
 
   constructor(private readonly runner: CliRunner, private readonly now: () => number = Date.now) {
     this.projects = new SharedRead(() => this.loadProjects(), now);
-    this.reports = new SharedRead(() => this.loadReports(), now);
+    this.reports = new PerBotReads(runner, (bot) => this.readBot(bot), (entry) => !entry.reports, now, REPORTS_CACHE_MS);
   }
 
   private async loadProjects(): Promise<RawProjects> {
@@ -294,22 +289,6 @@ export class OabcOwnerListService {
     }
   }
 
-  private async loadReports(): Promise<RawReports> {
-    let roster: DiscoveredBot[];
-    try {
-      roster = await listBots(this.runner);
-    } catch {
-      return { at: this.now(), rosterFailed: true, truncated: false, bots: [] };
-    }
-    const bots = await mapLimited(roster.slice(0, MAX_BOTS), PARALLEL_READS, (bot) => this.readBot(bot));
-    return {
-      at: this.now(),
-      rosterFailed: false,
-      truncated: roster.length > MAX_BOTS || bots.some((entry) => entry.more),
-      bots,
-    };
-  }
-
   async readProjects(fresh = false): Promise<OwnerProjects> {
     const raw = await this.projects.get(fresh);
     return {
@@ -321,16 +300,11 @@ export class OabcOwnerListService {
     };
   }
 
-  async readReports(botName: OwnerBotName, fresh = false): Promise<OwnerReports> {
-    const raw = await this.reports.get(fresh);
+  /** `now` answers with the bots read so far; `pending` says that more is coming. */
+  async readReports(botName: OwnerBotName, options: { fresh?: boolean; now?: boolean } = {}): Promise<OwnerReports> {
+    const raw = await (options.now ? this.reports.soon(options.fresh) : this.reports.full(options.fresh === true));
     const failed = raw.bots.filter((entry) => !entry.reports);
-    const state: OwnerListState = raw.rosterFailed
-      ? 'unavailable'
-      : failed.length === 0
-        ? 'ready'
-        : failed.length < raw.bots.length
-          ? 'partial'
-          : failed.every((entry) => entry.unsupported) ? 'unsupported' : 'unavailable';
+    const state = readState(raw, failed);
     const nameOf = (bot: DiscoveredBot): { id: string; name: string } => {
       const id = opaqueDisplayId(bot.id, 'bot');
       return { id, name: botName(bot, id) || `Bot (${id})` };
@@ -356,6 +330,7 @@ export class OabcOwnerListService {
       state,
       reports: all.slice(0, MAX_REPORTS).map((entry) => entry.report),
       unread: failed.map((entry) => nameOf(entry.bot).name),
+      pending: raw.pending,
       truncated: raw.truncated || all.length > MAX_REPORTS,
     };
   }

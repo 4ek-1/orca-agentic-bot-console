@@ -173,7 +173,7 @@ if (require.main === module) {
     const releaseOwnership = ownership.release;
     try {
     await store.init();
-    const started = await startServerV2WithOwnership(store, releaseOwnership, { port, publicDir });
+    const started = await startServerV2WithOwnership(store, releaseOwnership, { port, publicDir, reuseBotList: true });
     console.log(`Orca Console: http://${started.host}:${started.port}`);
     } catch (error) {
       await releaseOwnership();

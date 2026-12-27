@@ -17,17 +17,23 @@ async function api(path, options) {
 // วาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยนจริง เวลาอ่านล่าสุดเปลี่ยนอย่างเดียวไม่นับ
 const same = (a, b) => { const k = (v) => JSON.stringify(v, (n, x) => (['observedAt', 'checkedAt', 'fetchedAt', 'revision', 'cacheAgeMinutes'].includes(n) ? undefined : x)); return k(a) === k(b); };
 function put(name, value) { const changed = !same(D[name], value); D[name] = value; if (changed) draw(); else stamp(); }
+// งานของบอทกับรายงานตอบทันทีด้วยของที่มี (now=1) แล้วถามซ้ำจนครบทุกตัว การถามซ้ำไม่ได้เรียก Orca เพิ่ม
+const turn = {}, nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function read(name, path) {
+  const me = turn[name] = (turn[name] || 0) + 1;
   try {
-    const r = await api(path); if (r.status === 401) return lock(); put(name, r.ok ? r.body : r.status === 403 && name !== 'quota' ? { remote: true } : null);
-  } catch { put(name, null); }
+    for (let i = 0; i < 120; i++) {
+      const r = await api(i ? path.replace('fresh=1&', '') : path); if (turn[name] !== me) return; if (r.status === 401) return lock();
+      put(name, r.ok ? r.body : r.status === 403 && name !== 'quota' ? { remote: true } : null); if (!r.body?.pending) return; await nap(500);
+    }
+  } catch { if (turn[name] === me) put(name, null); }
 }
 async function lock() { if (!D.auth?.authenticated) return; D.auth = { authenticated: false }; closeFeed(); closeSheet(); ED.send({ type: 'authLost' }); draw(true); }
 // ข้อมูลของทีม โปรเจกต์ และรายงาน อ่านเมื่อเปิดหน้านั้นครั้งแรก
-const asked = {}, LISTS = { projects: '/api/oabc/projects', reports: '/api/oabc/reports' };
-function need(k) { if (asked[k] || !D.auth?.authenticated) return; asked[k] = 1; setTimeout(() => (k === 'team' ? ED.load(false) : read(k, LISTS[k]))); }
+const asked = {}, LISTS = { projects: '/api/oabc/projects', reports: '/api/oabc/reports?now=1' };
+function need(k) { if (!D.auth?.authenticated || (asked[k] && (k !== 'reports' || Date.now() - asked[k] < 60000))) return; asked[k] = Date.now(); setTimeout(() => (k === 'team' ? ED.load(false) : read(k, LISTS[k]))); }
 const readSnap = () => read('snap', '/api/oabc/snapshot'), readQuota = () => read('quota', '/api/quota');
-const readWork = (fresh) => { workAt = Date.now(); return read('work', '/api/oabc/bot-work' + (fresh ? '?fresh=1' : '')); };
+const readWork = (fresh) => { workAt = Date.now(); return read('work', `/api/oabc/bot-work?${fresh ? 'fresh=1&' : ''}now=1`); };
 let feed = null;
 const closeFeed = () => { feed?.close(); feed = null; };
 function openFeed() {
@@ -39,7 +45,9 @@ async function boot() {
   draw(); if (!D.auth?.authenticated) return;
   if (asked.team) ED.load(false);
   // งานของบอทต้องถาม Orca ทีละตัว หน้าทีมจึงให้รายชื่อและโมเดลขึ้นก่อน
-  const first = Promise.all([readSnap(), readQuota()]); if (route() === 'team') await Promise.all([first, ED.loaded()]); await Promise.all([first, readWork()]); openFeed();
+  workAt = Date.now(); const first = Promise.all([readSnap(), readQuota()]); if (route() === 'team') await Promise.all([first, ED.loaded()]); const work = readWork(); await first; openFeed(); await work;
+  // หน้าแรกครบแล้วค่อยเตรียมหน้าอื่นไว้ กดไปแล้วจะขึ้นทันที
+  if (!document.hidden && D.work && !D.work.remote) { need('team'); need('projects'); await nap(50); await ED.loaded(); need('reports'); }
 }
 async function reread() { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); if (!D.auth?.authenticated) await boot(); else await Promise.all([readSnap(), readQuota(), readWork(true)]); busy = false; toast(D.work === null || D.work?.state === 'unavailable' ? 'ยังต่อ Orca ไม่ได้' : 'อ่านข้อมูลใหม่แล้ว'); }
 const live = () => !document.hidden && D.auth?.authenticated && !D.work?.remote && !ED.loading() && !(asked.reports && D.reports === undefined);
@@ -47,7 +55,7 @@ setInterval(() => { if (live() && Date.now() - workAt >= WORK_EVERY) readWork();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D.auth && !D.auth.authenticated) return boot(); if (live() && Date.now() - workAt > 10000) { readWork(); readSnap(); } });
 
 // ---------- คำและสถานะ ----------
-const LED = { ready: ['#f7f3ea', '#25292f', 'check', 'พร้อมใช้'], stop: ['#b54c42', '#ffffff', 'stop', 'หยุดพัก'], reserve: ['#e3a26c', '#25292f', 'shield', 'กันไว้ให้ผู้ประสาน'], high: ['#f3cda8', '#25292f', 'up2', 'ใช้ไปเยอะ'], unreadable: ['#c9c3b4', '#25292f', 'ask', 'อ่านไม่ได้'], unsure: ['#c9c3b4', '#25292f', 'ask', 'รอยืนยัน'], mismatch: ['#f3cda8', '#25292f', 'warn', 'บัญชีไม่ตรง'], ban: ['#b54c42', '#ffffff', 'ban', 'ห้ามใช้'], old: ['#b54c42', '#ffffff', 'ask', 'ไม่มีในรายการแล้ว'], draft: ['#f3cda8', '#25292f', 'paper', 'ยังไม่บันทึก'],
+const LED = { reading: ['#c9c3b4', '#25292f', 'sync', 'กำลังอ่าน'], ready: ['#f7f3ea', '#25292f', 'check', 'พร้อมใช้'], stop: ['#b54c42', '#ffffff', 'stop', 'หยุดพัก'], reserve: ['#e3a26c', '#25292f', 'shield', 'กันไว้ให้ผู้ประสาน'], high: ['#f3cda8', '#25292f', 'up2', 'ใช้ไปเยอะ'], unreadable: ['#c9c3b4', '#25292f', 'ask', 'อ่านไม่ได้'], unsure: ['#c9c3b4', '#25292f', 'ask', 'รอยืนยัน'], mismatch: ['#f3cda8', '#25292f', 'warn', 'บัญชีไม่ตรง'], ban: ['#b54c42', '#ffffff', 'ban', 'ห้ามใช้'], old: ['#b54c42', '#ffffff', 'ask', 'ไม่มีในรายการแล้ว'], draft: ['#f3cda8', '#25292f', 'paper', 'ยังไม่บันทึก'],
   'needs-you': ['#e3a26c', '#25292f', 'bell', 'รอคุณตอบ'], 'in-progress': ['#416f97', '#ffffff', 'play', 'กำลังทำงาน'], waiting: ['#a9cbe0', '#25292f', 'pause', 'รอเรื่องอื่นอยู่'], idle: ['#f7f3ea', '#25292f', 'check', 'ว่าง'], paused: ['#c9c3b4', '#25292f', 'pause', 'พักไว้'], unknown: ['#c9c3b4', '#25292f', 'ask', 'ไม่ทราบสถานะ'], use: ['#416f97', '#ffffff', 'check', 'ใช้อยู่'] };
 const led = (k, word) => { const [c, t, i, n] = LED[k] || LED.unknown; return `<span class="led" style="--c:${c};--t:${t}">${I(i, t, 1.5)}${word || n}</span>`; };
 const DAY = { hour: '2-digit', minute: '2-digit', hour12: false };
@@ -59,7 +67,7 @@ const face = (n) => FACES.find((f) => f.toLowerCase() === String(n).trim().toLow
 // ---------- ชิ้นส่วน ----------
 const btn = (t, a, c = '', i = '', x = '') => `<button type="button" class="btn ${c}" data-a="${a}" ${x}>${i ? I(i, c.includes('r') ? '#ffffff' : 'ink', 2) : ''}${H3(t, c.includes('r') ? '#ffffff' : 'ink', 30)}</button>`;
 const out = (t, h, c = '', i = '', tab = 0) => `<a class="btn ${c}" href="${h}" ${tab ? 'target="_blank" rel="noopener"' : ''}>${i ? I(i, 'ink', 2) : ''}${H3(t, 'ink', 30)}</a>`;
-const lcd = (t, s, art, back) => `<section class="lcd"><div><div class="row"><div class="g">${back ? `<a class="back" href="#${back[0]}">${I('arrow', 'ink', 2)}${H3(back[1], 'ink')}</a>` : ''}<h1>${H1(t)}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div>${IC[art] ? I(art, 'lcd', 4) : B(face(art), 3.5, 'lcd')}</div></div></section>`;
+const lcd = (t, s, art, back, part = 0) => `<section class="lcd${art === 'sync' ? ' ld' : ''}"><div>${part || art === 'sync' ? `<i class="pg" style="--p:${Math.round(part * 100)}%"></i>` : ''}<div class="row"><div class="g">${back ? `<a class="back" href="#${back[0]}">${I('arrow', 'ink', 2)}${H3(back[1], 'ink')}</a>` : ''}<h1>${H1(t)}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div>${IC[art] ? I(art, 'lcd', 4) : B(face(art), 3.5, 'lcd')}</div></div></section>`;
 const card = (h, body, o = '', right = '') => `<section class="chip ${o}"><i class="dot"></i>${h || right ? `<div class="hd">${h ? `<h2>${H2(h, 'silk', right ? 60 : 0)}</h2>` : ''}${right}</div>` : ''}${body}</section>`;
 const li = (a) => `<ul class="li">${a.map((x) => `<li>${x}</li>`).join('')}</ul>`, warn = (h) => `<div class="warn">${I('warn', 'ink', 2)}<div>${h}</div></div>`;
 const empty = (art, t, s, b = '') => `<div class="empty">${IC[art] ? I(art, 'silk', 4) : B(art, 4)}<div>${H3(t)}</div><p class="m">${s}</p>${b}</div>`;
@@ -74,7 +82,7 @@ function askBox(a) {
   const body = qs.map((q, n) => `<p class="askq">${many ? `${n + 1}. ` : ''}${esc(q.text)}</p>${q.options.length ? `<ul class="ans" aria-label="ตัวเลือก">${q.options.map((o) => `<li>${I(o.recommended ? 'check' : 'next', 'silk', 1.5)}<span class="g">${esc(o.label)}${o.recommended ? ' (บอทแนะนำ)' : ''}${o.detail ? `<small>${esc(o.detail)}</small>` : ''}</span></li>`).join('')}</ul>${q.multi ? '<p class="m" style="margin:-6px 0 10px">เลือกได้มากกว่าหนึ่งข้อ</p>' : ''}` : ''}`).join('');
   return `<div class="row" style="align-items:flex-start">${B(face(a.botName), 2.5)}<div class="g"><p class="m">${esc(a.botName)} · เรื่องที่ ${a.number}${a.askedAt ? ` · ถามเมื่อ ${clock(a.askedAt)}` : ''}</p>${a.questions.length ? `<p style="font-weight:600;margin-bottom:4px">${esc(a.title)}</p>${a.context ? `<p class="m askc">${esc(a.context)}</p>` : ''}` : ''}${body}</div></div><div class="row">${a.canOpen ? btn('ไปตอบใน Orca', `open|${a.key}|${a.number}`, '', 'chat') : `<p class="m">เปิด Orca แล้วดูเรื่องที่ ${a.number} ของ ${esc(a.botName)}</p>`}</div>`;
 }
-const botRow = (b) => `<a class="tap" href="#team-bot-${encodeURIComponent(b.id)}"><span class="face n">${B(face(b.name), 2.5)}</span><span class="g"><b>${esc(b.name)}</b>${b.doing ? `<span class="m" style="display:block">${esc(b.doing)}</span>` : ''}</span>${led(b.status)}</a>`;
+const botRow = (b) => `<a class="tap" href="#team-bot-${encodeURIComponent(b.id)}"><span class="face n">${B(face(b.name), 2.5)}</span><span class="g"><b>${esc(b.name)}</b>${b.doing ? `<span class="m" style="display:block">${esc(b.doing)}</span>` : b.status === 'reading' ? '<span class="sk s"></span>' : ''}</span>${led(b.status)}</a>`;
 const PROV = { claude: 'Claude', codex: 'Codex', opencodeGo: 'OpenCode Go', antigravity: 'Antigravity' }, POOL = { pool_851e43bd: 'AG Gemini', pool_eeda9c8d: 'AG Claude/GPT' };
 const unitName = (u) => POOL[u.pool] || PROV[u.provider] || 'ค่ายอื่น', RANK = ['stop', 'mismatch', 'reserve', 'high', 'unreadable', 'ready', 'unsure'], // ใช้ไป 0% แต่ไม่มีเวลาเริ่มรอบใหม่: เซิร์ฟเวอร์ถือว่ายังไม่รู้ จึงบอกว่ารอยืนยัน ไม่ใช่อ่านไม่ได้
   noReset = (u) => u.status === 'unreadable' && !u.error && [u.fiveHour, u.weekly, u.monthly].some((w) => w?.usedPercent === 0 && !w.resetsAt), unitState = (u) => u.accountMismatch ? 'mismatch' : noReset(u) ? 'unsure' : u.status;
@@ -89,16 +97,16 @@ const NOTE = { 'project-bindings-corrupt': 'ไฟล์โปรเจกต์
 const pcOnly = () => empty('pc', 'ดูได้บนคอม', 'เรื่องของบอทเปิดดูได้เฉพาะบนคอมเครื่องที่ติดตั้ง OABC');
 const NOQUOTA = { 'reading-stale': 'ตัวเลขที่จดไว้ล่าสุดเก่าเกินไป และถามจาก Orca ไม่สำเร็จ ลองเปิด Orca แล้วกดอ่านใหม่', 'thresholds-unreadable': 'หาไฟล์เกณฑ์โควตาไม่เจอ ตรวจที่อยู่ไฟล์ในตั้งค่าของหน้าเดิม' };
 function home() {
-  const w = D.work, s = D.snap, A = asks(), n = A.length, B2 = w?.bots || [], work = B2.filter((b) => b.status === 'in-progress').length, down = w === null || w?.state === 'unavailable', old = w?.state === 'unsupported', far = w?.remote;
-  const [t, sub, art] = w === undefined ? ['กำลังอ่าน', 'รอข้อมูลจาก Orca สักครู่', 'sync'] : far ? ['OABC', 'เปิดจากเครื่องอื่นอยู่', 'phone'] : down ? ['ต่อ Orca ไม่ได้', 'เปิด Orca บนคอมเครื่องนี้ แล้วกดอ่านใหม่', 'Monday'] : old ? ['อ่านงานบอทไม่ได้', 'Orca รุ่นนี้ยังไม่บอกว่าบอททำอะไรอยู่', 'Monday'] : [n ? `มี ${n} เรื่อง` : 'ไม่มีอะไรรอ', `${n ? 'รอคุณตอบ · ' : ''}${B2.length ? `บอททำงานอยู่ ${work} ตัว` : 'ยังไม่พบบอทใน Orca'}`, n ? A[0].botName : 'Friday'];
+  const w = D.work, s = D.snap, A = asks(), n = A.length, B2 = w?.bots || [], work = B2.filter((b) => b.status === 'in-progress').length, down = w === null || w?.state === 'unavailable', old = w?.state === 'unsupported', far = w?.remote, left = B2.filter((b) => b.status === 'reading').length, got = B2.length - left;
+  const [t, sub, art] = w === undefined ? ['กำลังอ่าน', 'รอข้อมูลจาก Orca สักครู่', 'sync'] : far ? ['OABC', 'เปิดจากเครื่องอื่นอยู่', 'phone'] : down ? ['ต่อ Orca ไม่ได้', 'เปิด Orca บนคอมเครื่องนี้ แล้วกดอ่านใหม่', 'Monday'] : old ? ['อ่านงานบอทไม่ได้', 'Orca รุ่นนี้ยังไม่บอกว่าบอททำอะไรอยู่', 'Monday'] : left && !n ? ['กำลังอ่าน', `ถามบอทแล้ว ${got} จาก ${B2.length} ตัว`, 'sync'] : [n ? `มี ${n} เรื่อง` : 'ไม่มีอะไรรอ', `${n ? 'รอคุณตอบ · ' : ''}${B2.length ? `บอททำงานอยู่ ${work} ตัว` : 'ยังไม่พบบอทใน Orca'}`, n ? A[0].botName : 'Friday'];
   const al = []; if (w?.state === 'partial') al.push(`อ่านงานของ ${esc(B2.filter((b) => b.status === 'unknown').map((b) => b.name).join(' ') || 'บอทบางตัว')} ไม่ได้ เรื่องที่รออาจไม่ครบ`); if (w?.truncated) al.push('งานเยอะเกินที่หน้านี้แสดงได้ ดูทั้งหมดใน Orca'); if (s === null) al.push('อ่านข้อมูลของ OABC ไม่ได้ ลองกดอ่านใหม่');
-  const ask = card('รอคุณตอบ', w === undefined ? wait2 : far ? pcOnly() : down || old ? empty('ask', 'ยังไม่รู้', 'ถ้าบอทถามอะไรไว้ ให้ดูใน Orca ก่อน') : n ? li(A.map(askBox)) : w.state === 'partial' ? empty('ask', 'ไม่พบเรื่องที่รอ', 'แต่มีบอทบางตัวที่อ่านไม่ได้') : empty('Friday', 'ไม่มีเรื่องค้าง', 'ถ้าบอทติดอะไร จะขึ้นที่นี่ก่อนเสมอ'));
+  const ask = card('รอคุณตอบ', w === undefined ? wait2 : far ? pcOnly() : down || old ? empty('ask', 'ยังไม่รู้', 'ถ้าบอทถามอะไรไว้ ให้ดูใน Orca ก่อน') : n ? li(A.map(askBox)) : left ? wait2 : w.state === 'partial' ? empty('ask', 'ไม่พบเรื่องที่รอ', 'แต่มีบอทบางตัวที่อ่านไม่ได้') : empty('Friday', 'ไม่มีเรื่องค้าง', 'ถ้าบอทติดอะไร จะขึ้นที่นี่ก่อนเสมอ'));
   const team = card('ทีมตอนนี้', w === undefined ? wait2 : far ? '<p class="m">ดูได้บนคอม</p>' : B2.length ? li(B2.map(botRow)) + '<div class="lks"><a class="lk" href="#team">ดูทีมทั้งหมด</a></div>' : `<p class="m">${down ? 'ต่อ Orca ไม่ได้ จึงไม่รู้ว่าบอททำอะไรอยู่' : 'ยังไม่พบบอทใน Orca'}</p>`);
   const q = D.quota, stop = s?.quotaPolicy?.stop || q?.thresholds?.gates?.stop, U = [...(q?.units || [])].sort((a, b) => RANK.indexOf(unitState(a)) - RANK.indexOf(unitState(b)));
   const quota = card('โควตาที่ใช้ไป', q === undefined ? wait2 : U.length ? li(U.map((u) => quotaBox(u, stop))) + `<div class="ln"></div><p class="m">${stop ? 'เส้นตั้งคือจุดที่หยุดใช้ค่ายนั้น · ' : ''}<span data-at="quota"></span>${q.stale ? ' · ข้อมูลเก่า' : ''}</p>` : `<p><b>ยังอ่านโควตาไม่ได้</b></p><p class="m">${NOQUOTA[q?.errorCode] || 'โปรแกรม OABC ไม่ตอบเรื่องโควตา ลองกดอ่านใหม่'}</p>`, 'o');
   const p = s?.home?.activeProfile, prof = card('โปรไฟล์', s === undefined ? wait2 : p ? `<div class="row"><div class="g">${H3(ED.thai(p.name), 'silk', 90)}<p class="m">ชุดโมเดลของทั้งทีม สลับทีเดียวเปลี่ยนทุกแผนก</p></div>${led('use')}</div><div class="row" style="margin-top:10px">${btn('สลับโปรไฟล์', 'profiles', 'd', 'sync')}</div>` : `<p class="m">${s?.remote ? 'ดูได้บนคอม' : 'ยังไม่ได้เลือกโปรไฟล์'}</p>${s && !s.remote ? `<div class="row" style="margin-top:10px">${btn('เลือกโปรไฟล์', 'profiles', 'd')}</div>` : ''}`);
   const N = s?.home?.needsYou || [], bad = [...new Set(N.map((x) => NOTE[x.id] || 'รายชื่อแผนกมีเรื่องควรตรวจ ดูในหน้าเดิม'))], look = bad.length ? card('ควรดู', li(bad.map((x) => `<div class="row">${I('warn')}<p class="g">${x}</p></div>`))) : '';
-  return lcd(t, sub, art) + (al.length ? `<div class="sec">${al.map(warn).join('')}</div>` : '') + `<div class="cols"><div>${ask}${team}${wide() ? prof : ''}</div><div>${quota}${wide() ? '' : prof}${look}${card('', `<div class="row">${btn('อ่านใหม่', 'reread', 'd', 'sync')}</div><p class="m" style="margin-top:8px"><span data-at="work"></span></p>`)}</div></div>`;
+  return lcd(t, sub, art, null, left ? got / B2.length : 0) + (al.length ? `<div class="sec">${al.map(warn).join('')}</div>` : '') + `<div class="cols"><div>${ask}${team}${wide() ? prof : ''}</div><div>${quota}${wide() ? '' : prof}${look}${card('', `<div class="row">${btn('อ่านใหม่', 'reread', 'd', 'sync')}</div><p class="m" style="margin-top:8px"><span data-at="work"></span></p>`)}</div></div>`;
 }
 
 // ---------- ตั้งค่า และหน้าประตู ----------
@@ -137,7 +145,7 @@ function draw(top) {
   if (top) scrollTo(0, 0); document.title = `${gate() ? 'เข้าสู่ระบบ' : NAV.find((n) => n[0] === r)[1]} · OABC`;
   cables($('#main')); board(); prepSoon();
   // ให้ไฟบนจอเดินต่อจากเดิม ไม่เริ่มใหม่ทุกครั้งที่วาดหน้า
-  $$('#main .lcd, #main .chip[aria-current]>.dot').forEach((e) => e.getAnimations({ subtree: true }).forEach((x) => { x.startTime = 0; }));
+  $$('#main .lcd, #main .chip[aria-current]>.dot, #main .sk').forEach((e) => e.getAnimations({ subtree: true }).forEach((x) => { x.startTime = 0; }));
 }
 let late = false, timer = 0;
 // สายแพจากจอดิจิตอลลงกลางการ์ดทุกใบที่อยู่แถวแรก
@@ -218,7 +226,7 @@ const KIT = { esc, btn, lcd, card, li, warn, empty, led, opts, tabs, fold, D, ED
 const TEAM = makeTeam(KIT), PROJ = makeProjects(KIT);
 const ACT = {
   ...TEAM.ACT, ...PROJ.ACT, close: closeSheet, undo() { const f = undo; undo = null; $('#toast').hidden = true; f?.(); },
-  async listLoad(k) { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); await (k === 'snap' ? readSnap() : read(k, LISTS[k] + '?fresh=1')); busy = false; toast(k !== 'snap' && ['unavailable', 'unsupported'].includes(D[k]?.state) ? 'ยังต่อ Orca ไม่ได้' : D[k] ? 'อ่านข้อมูลใหม่แล้ว' : 'อ่านไม่ได้ ลองอีกครั้ง'); },
+  async listLoad(k) { if (busy) return; busy = true; toast('กำลังอ่านใหม่'); await (k === 'snap' ? readSnap() : read(k, k === 'reports' ? '/api/oabc/reports?fresh=1&now=1' : LISTS[k] + '?fresh=1')); busy = false; toast(k !== 'snap' && ['unavailable', 'unsupported'].includes(D[k]?.state) ? 'ยังต่อ Orca ไม่ได้' : D[k] ? 'อ่านข้อมูลใหม่แล้ว' : 'อ่านไม่ได้ ลองอีกครั้ง'); },
   reread, theme(k) { UI.theme = k; keepUi(); draw(); }, fx() { UI.fx = !UI.fx; keepUi(); draw(); },
   async open(key, n) {
     if (busy) return; busy = true; toast('กำลังเปิดแชตใน Orca');

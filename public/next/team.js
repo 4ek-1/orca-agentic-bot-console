@@ -17,7 +17,7 @@ const makeTeam = (x) => {
   const nameOf = (key) => { const n = ED.names?.departments?.[key], d = (ED.info?.departments || []).find((e) => e.key === key); return { label: n?.label || d?.label || 'แผนกเดิมที่ไม่มีในรายชื่อแล้ว', bot: n ? n.bot || '' : d?.bot || '' }; };
   const deps = () => (ED.info?.departments || []).map((d) => ({ ...d, ...nameOf(d.key) })), shown = () => deps().filter((d) => !d.hidden);
   const workOf = (bot) => (bot ? D.work?.bots?.find((b) => b.name.toLowerCase() === bot.toLowerCase()) : null), stOf = (bot) => workOf(bot)?.status || 'unknown';
-  const doing = (d) => (d.bot ? workOf(d.bot)?.doing || (D.work === undefined ? '' : LEDW[stOf(d.bot)]) : 'ยังไม่ผูกกับบอท'), LEDW = { 'needs-you': 'รอคุณตอบ', 'in-progress': 'กำลังทำงาน', waiting: 'รอเรื่องอื่นอยู่', idle: 'ว่างอยู่', paused: 'พักไว้', unknown: 'ไม่ทราบสถานะ' };
+  const doing = (d) => (d.bot ? workOf(d.bot)?.doing || (D.work === undefined ? '' : LEDW[stOf(d.bot)]) : 'ยังไม่ผูกกับบอท'), LEDW = { reading: 'กำลังอ่าน', 'needs-you': 'รอคุณตอบ', 'in-progress': 'กำลังทำงาน', waiting: 'รอเรื่องอื่นอยู่', idle: 'ว่างอยู่', paused: 'พักไว้', unknown: 'ไม่ทราบสถานะ' };
 
   // ---------- ฉบับที่เปิดแก้อยู่ ----------
   // ED.view() ลอกข้อมูลใหม่ทุกครั้ง จึงจำไว้ใช้ตลอดการวาดหนึ่งรอบ

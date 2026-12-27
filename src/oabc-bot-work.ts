@@ -21,12 +21,16 @@ const MAX_BOTS = 40;
 const MAX_ASKS = 50;
 const MAX_QUESTIONS = 6;
 const MAX_OPTIONS = 8;
-const PARALLEL_READS = 3;
+/** Orca commands do not run faster side by side on Windows; two keep the first answers early. */
+const PARALLEL_READS = 2;
 const ITEM_TIMEOUT_MS = 8_000;
 /** A page reload right after another one reuses the same answer. */
 const CACHE_MS = 5_000;
+/** How long an answer may be shown while a newer one is being read. */
+const KEEP_MS = 30 * 60_000;
 
-export type BotWorkStatus = 'needs-you' | 'in-progress' | 'waiting' | 'idle' | 'paused' | 'unknown';
+/** `reading`: asked for, no answer yet (only while `pending`). */
+export type BotWorkStatus = 'needs-you' | 'in-progress' | 'waiting' | 'idle' | 'paused' | 'unknown' | 'reading';
 export type BotWorkState = 'ready' | 'partial' | 'unsupported' | 'unavailable';
 
 export interface BotWorkQuestion {
@@ -64,6 +68,8 @@ export interface BotWorkSnapshot {
   state: BotWorkState;
   bots: BotWorkBot[];
   asks: BotWorkAsk[];
+  /** True while bots are still being read: ask again soon for the rest. */
+  pending: boolean;
   /** True when the caps above left something out. */
   truncated: boolean;
 }
@@ -73,6 +79,8 @@ export interface BotWorkReadOptions {
   displayName?: (bot: DiscoveredBot, opaqueId: string) => string | null;
   /** Skips the short cache (the owner pressed "read again"). */
   fresh?: boolean;
+  /** Answers at once with what is known, and reads the rest behind it. */
+  now?: boolean;
 }
 
 interface RawItem {
@@ -92,13 +100,6 @@ interface RawBotWork {
   items: RawItem[] | null;
   more: boolean;
   unsupported: boolean;
-}
-
-interface RawRead {
-  at: number;
-  rosterFailed: boolean;
-  truncated: boolean;
-  bots: RawBotWork[];
 }
 
 export function record(value: unknown): Record<string, unknown> | null {
@@ -224,6 +225,119 @@ export async function mapLimited<T, R>(values: readonly T[], limit: number, run:
   return results;
 }
 
+/** One pass over every bot. */
+export interface PerBotRead<T> {
+  at: number;
+  rosterFailed: boolean;
+  /** True when a bot or a page of its items was left out. */
+  truncated: boolean;
+  bots: T[];
+  /** Every bot of the pass in Orca's order, answered or not. */
+  roster: DiscoveredBot[];
+  pending: boolean;
+}
+
+/**
+ * Reads one item list for each bot, which takes one Orca command for each. One
+ * pass at a time: several open tabs never multiply the commands. `soon` answers
+ * from memory while a pass is running, so a page can fill in bot by bot.
+ * Answers live in this process only.
+ */
+export class PerBotReads<T extends { bot: DiscoveredBot; more: boolean; unsupported: boolean }> {
+  private known = new Map<string, { at: number; value: T }>();
+  private roster: { at: number; bots: DiscoveredBot[] } | null = null;
+  private listed: Promise<void> = Promise.resolve();
+  private last: PerBotRead<T> | null = null;
+  private running: Promise<PerBotRead<T>> | null = null;
+
+  constructor(
+    private readonly runner: CliRunner,
+    private readonly readOne: (bot: DiscoveredBot) => Promise<T>,
+    private readonly failed: (value: T) => boolean,
+    private readonly now: () => number,
+    private readonly cacheMs: number,
+  ) {}
+
+  /** Waits for a whole pass. */
+  full(fresh: boolean): Promise<PerBotRead<T>> {
+    if (this.running) return this.running;
+    if (!fresh && this.last && this.now() - this.last.at < this.cacheMs) return Promise.resolve(this.last);
+    return this.start();
+  }
+
+  /** Answers with what is known, after starting a pass when the last one is old. */
+  async soon(fresh = false): Promise<PerBotRead<T>> {
+    if (!this.running && !fresh && this.last && this.now() - this.last.at < this.cacheMs) return this.last;
+    const pass = this.running ?? this.start();
+    if (!this.roster || this.now() - this.roster.at >= KEEP_MS) await this.listed;
+    if (!this.running || !this.roster) return this.last && !this.running ? this.last : pass;
+    const now = this.now();
+    const bots: T[] = [];
+    let at = now;
+    const roster = this.roster.bots.slice(0, MAX_BOTS);
+    for (const bot of roster) {
+      const entry = this.known.get(bot.id);
+      if (!entry || this.failed(entry.value) || now - entry.at >= KEEP_MS) continue;
+      bots.push({ ...entry.value, bot });
+      at = Math.min(at, entry.at);
+    }
+    return { at, rosterFailed: false, truncated: false, bots, roster, pending: true };
+  }
+
+  /** The newest answer of each bot, for looking up something the page listed. */
+  answers(): T[] {
+    return [...this.known.values()].map((entry) => entry.value);
+  }
+
+  private start(): Promise<PerBotRead<T>> {
+    const roster = listBots(this.runner).then((bots) => {
+      this.roster = { at: this.now(), bots };
+      return bots;
+    }, () => {
+      this.roster = null;
+      return null;
+    });
+    this.listed = roster.then(() => undefined);
+    this.running = roster.then((bots) => this.pass(bots)).then((result) => {
+      this.last = result;
+      return result;
+    }).finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async pass(roster: DiscoveredBot[] | null): Promise<PerBotRead<T>> {
+    if (!roster) {
+      this.known.clear();
+      return { at: this.now(), rosterFailed: true, truncated: false, bots: [], roster: [], pending: false };
+    }
+    const bots = await mapLimited(roster.slice(0, MAX_BOTS), PARALLEL_READS, async (bot) => {
+      const value = await this.readOne(bot);
+      this.known.set(bot.id, { at: this.now(), value });
+      return value;
+    });
+    const ids = new Set(roster.map((bot) => bot.id));
+    for (const id of this.known.keys()) if (!ids.has(id)) this.known.delete(id);
+    return {
+      at: this.now(),
+      rosterFailed: false,
+      truncated: roster.length > MAX_BOTS || bots.some((value) => value.more),
+      bots,
+      roster: bots.map((value) => value.bot),
+      pending: false,
+    };
+  }
+}
+
+/** One word for how a pass went; a pass that is still running counts what it has. */
+export function readState<T extends { unsupported: boolean }>(raw: PerBotRead<T>, failed: readonly T[]): BotWorkState {
+  if (raw.rosterFailed) return 'unavailable';
+  if (failed.length === 0) return 'ready';
+  if (failed.length < raw.bots.length) return 'partial';
+  return failed.every((value) => value.unsupported) ? 'unsupported' : 'unavailable';
+}
+
 const askKey = (bot: DiscoveredBot, item: RawItem): string =>
   `ask_${createHash('sha256').update(`${bot.id}\n${item.number}`).digest('hex').slice(0, 16)}`;
 
@@ -237,54 +351,22 @@ function statusOf(work: RawBotWork): BotWorkStatus {
 }
 
 export class OabcBotWorkService {
-  private last: RawRead | null = null;
-  private running: Promise<RawRead> | null = null;
+  private readonly reads: PerBotReads<RawBotWork>;
 
-  constructor(private readonly runner: CliRunner, private readonly now: () => number = Date.now) {}
-
-  private load(fresh: boolean): Promise<RawRead> {
-    // One read at a time: several open tabs never multiply the CLI calls.
-    if (this.running) return this.running;
-    if (!fresh && this.last && this.now() - this.last.at < CACHE_MS) return Promise.resolve(this.last);
-    this.running = this.read().then((result) => {
-      this.last = result;
-      return result;
-    }).finally(() => {
-      this.running = null;
-    });
-    return this.running;
-  }
-
-  private async read(): Promise<RawRead> {
-    let roster: DiscoveredBot[];
-    try {
-      roster = await listBots(this.runner);
-    } catch {
-      return { at: this.now(), rosterFailed: true, truncated: false, bots: [] };
-    }
-    const bots = await mapLimited(roster.slice(0, MAX_BOTS), PARALLEL_READS, (bot) => readBot(this.runner, bot));
-    return {
-      at: this.now(),
-      rosterFailed: false,
-      truncated: roster.length > MAX_BOTS || bots.some((work) => work.more),
-      bots,
-    };
+  constructor(private readonly runner: CliRunner, now: () => number = Date.now) {
+    this.reads = new PerBotReads(runner, (bot) => readBot(runner, bot), (work) => !work.items, now, CACHE_MS);
   }
 
   async readSnapshot(options: BotWorkReadOptions = {}): Promise<BotWorkSnapshot> {
-    const raw = await this.load(options.fresh === true);
-    const failed = raw.bots.filter((work) => !work.items);
-    const state: BotWorkState = raw.rosterFailed
-      ? 'unavailable'
-      : failed.length === 0
-        ? 'ready'
-        : failed.length < raw.bots.length
-          ? 'partial'
-          : failed.every((work) => work.unsupported) ? 'unsupported' : 'unavailable';
+    const raw = await (options.now ? this.reads.soon(options.fresh) : this.reads.full(options.fresh === true));
+    const state = readState(raw, raw.bots.filter((work) => !work.items));
+    const nameOf = (bot: DiscoveredBot): { id: string; name: string } => {
+      const id = opaqueDisplayId(bot.id, 'bot');
+      return { id, name: options.displayName?.(bot, id) || `Bot (${id})` };
+    };
     const asks: Array<BotWorkAsk & { at: number }> = [];
-    const bots = raw.bots.map((work): BotWorkBot => {
-      const id = opaqueDisplayId(work.bot.id, 'bot');
-      const name = options.displayName?.(work.bot, id) || `Bot (${id})`;
+    const answered = new Map(raw.bots.map((work): [string, BotWorkBot] => {
+      const { id, name } = nameOf(work.bot);
       const status = statusOf(work);
       const items = work.items ?? [];
       const count = (wanted: RawItem['status']): number => items.filter((item) => item.status === wanted).length;
@@ -303,14 +385,16 @@ export class OabcBotWorkService {
           at: item.askedAt ?? item.lastActivityAt,
         });
       }
-      return {
+      return [work.bot.id, {
         id,
         name,
         status,
         doing: items.find((item) => item.status === status)?.title ?? null,
         counts: { needsYou: count('needs-you'), inProgress: count('in-progress'), waiting: count('waiting') },
-      };
-    });
+      }];
+    }));
+    const bots = raw.roster.map((bot): BotWorkBot => answered.get(bot.id)
+      ?? { ...nameOf(bot), status: 'reading', doing: null, counts: { needsYou: 0, inProgress: 0, waiting: 0 } });
     // The question that has waited longest comes first.
     asks.sort((a, b) => a.at - b.at);
     return {
@@ -319,16 +403,17 @@ export class OabcBotWorkService {
       state,
       bots,
       asks: asks.slice(0, MAX_ASKS).map(({ at: _at, ...ask }) => ask),
+      pending: raw.pending,
       truncated: raw.truncated || asks.length > MAX_ASKS,
     };
   }
 
   /**
    * Shows the chat behind one listed question in the Orca window. Only a key
-   * from the last read works, so a request can never name a chat of its own.
+   * from the newest reads works, so a request can never name a chat of its own.
    */
   async openChat(key: string): Promise<'opened' | 'not-found' | 'failed'> {
-    for (const work of this.last?.bots ?? []) {
+    for (const work of this.reads.answers()) {
       const item = work.items?.find((entry) => entry.status === 'needs-you' && askKey(work.bot, entry) === key);
       if (!item) continue;
       if (!item.chatId) return 'not-found';

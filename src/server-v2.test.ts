@@ -9132,7 +9132,7 @@ function routeFixtures(profileId: string): Record<string, RouteFixture> {
     'oabc-bot-work': {
       method: 'GET', pathname: '/api/oabc/bot-work',
       validateOk: (parsed, where) => {
-        assertExactKeys(parsed, where, ['schemaVersion', 'observedAt', 'state', 'bots', 'asks', 'truncated']);
+        assertExactKeys(parsed, where, ['schemaVersion', 'observedAt', 'state', 'bots', 'asks', 'pending', 'truncated']);
         assert.equal(parsed.schemaVersion, 1, `${where}.schemaVersion must be 1`);
         assert.ok(['ready', 'partial', 'unsupported', 'unavailable'].includes(parsed.state), `${where}.state`);
         assert.ok(Array.isArray(parsed.asks), `${where}.asks must be an array`);
@@ -9160,7 +9160,7 @@ function routeFixtures(profileId: string): Record<string, RouteFixture> {
     'oabc-reports': {
       method: 'GET', pathname: '/api/oabc/reports',
       validateOk: (parsed, where) => {
-        assertExactKeys(parsed, where, ['schemaVersion', 'observedAt', 'state', 'reports', 'unread', 'truncated']);
+        assertExactKeys(parsed, where, ['schemaVersion', 'observedAt', 'state', 'reports', 'unread', 'pending', 'truncated']);
       },
       validateError: errorShape(),
     },

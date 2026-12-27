@@ -4,7 +4,8 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import vm from 'node:vm';
-import { listBots, shareBotList, type CliRunner } from './adapters/orca-cli';
+import { listBots, listBotsStrict, shareBotList, type CliRunner } from './adapters/orca-cli';
+import { OabcBotWorkService } from './oabc-bot-work';
 import { buildOwnerNames, OabcOwnerListService, parseProjects, parseReports } from './oabc-owner-view';
 import { createServerV2 } from './server-v2';
 import { Store } from './store';
@@ -103,28 +104,78 @@ test('old and closed Orca are told apart, and open tabs share one read', async (
   assert.equal(calls.length, 2);
 });
 
-test('callers at the same time share one bot list, and a failed read is never kept', async () => {
+test('display reads share one bot list, while strict and refresh reads always ask Orca', async () => {
   const calls: string[][] = [];
   const shared = shareBotList(fakeOrca({}, calls));
   const [one, two] = await Promise.all([listBots(shared), listBots(shared)]);
   assert.deepEqual([one.length, two.length, calls.length], [2, 2, 1]);
   await listBots(shared);
-  assert.equal(calls.length, 2, 'a later request reads again');
-  const request = shareBotList(shared, true);
-  await listBots(request);
-  await listBots(request);
-  assert.equal(calls.length, 3, 'one request sees one bot list');
-  await request('orca', ['repo', 'list', '--json']);
-  await request('orca', ['repo', 'list', '--json']);
-  assert.equal(calls.length, 5, 'other commands pass through');
-  let fail = true;
+  assert.equal(calls.length, 2, 'nothing is reused unless the server asks for it');
+
+  let now = T0;
+  calls.length = 0;
+  const reuse = shareBotList(fakeOrca({}, calls), { freshMs: 5_000, keepMs: 60_000, now: () => now });
+  await listBots(reuse);
+  await listBots(reuse);
+  assert.equal(calls.length, 1);
+  await listBotsStrict(reuse);
+  assert.equal(calls.length, 2, 'the check before a write never sees a kept answer');
+  await listBots(reuse, true);
+  assert.equal(calls.length, 3, 'refresh asks Orca');
+  now += 10_000;
+  assert.equal((await listBots(reuse)).length, 2);
+  assert.equal(calls.length, 4, 'an older answer is shown while a newer one is read');
+  now += 60_000;
+  await listBots(reuse);
+  assert.equal(calls.length, 5);
+
+  let down = false;
   const flaky = shareBotList(async (file, args) => {
-    if (fail) throw new Error('timed out');
+    if (down) throw new Error('timed out');
     return fakeOrca({})(file, args);
-  }, true);
-  await assert.rejects(listBots(flaky));
-  fail = false;
-  assert.equal((await listBots(flaky)).length, 2);
+  }, { freshMs: 5_000, keepMs: 60_000, now: () => now });
+  await listBots(flaky);
+  down = true;
+  await assert.rejects(listBots(flaky, true));
+  await assert.rejects(listBots(flaky), /timed out/, 'a closed Orca is not hidden by an old answer');
+});
+
+test('a page can fill in bot by bot, in the order Orca gives, without more commands', async () => {
+  const calls: string[][] = [];
+  const waiting = new Map<string, () => void>();
+  const orca = fakeOrca({ items: { Alpha: [DONE], Beta: [{ ...DONE, number: 5 }] } }, calls);
+  let slow = true;
+  const runner: CliRunner = async (file, args, options) => {
+    const bot = args.find((arg) => arg.startsWith('--bot='))?.slice(6);
+    if (bot && slow) await new Promise<void>((resolve) => waiting.set(bot, resolve));
+    return orca(file, args, options);
+  };
+  let now = T0;
+  const work = new OabcBotWorkService(runner, () => now);
+  const first = await work.readSnapshot({ now: true, displayName: named });
+  assert.deepEqual([first.pending, first.bots.map((bot) => `${bot.name} ${bot.status}`)], [true, ['Alpha reading', 'Beta reading']]);
+  await new Promise((resolve) => setImmediate(resolve));
+  waiting.get('Beta')!();
+  await new Promise((resolve) => setImmediate(resolve));
+  const second = await work.readSnapshot({ now: true, displayName: named });
+  assert.deepEqual([second.pending, second.bots.map((bot) => `${bot.name} ${bot.status}`)], [true, ['Alpha reading', 'Beta idle']]);
+  waiting.get('Alpha')!();
+  const whole = await work.readSnapshot({ displayName: named });
+  assert.deepEqual([whole.pending, whole.bots.map((bot) => bot.status), calls.length], [false, ['idle', 'idle'], 3]);
+  now += 10 * 60_000;
+  const old = await work.readSnapshot({ now: true, displayName: named });
+  assert.deepEqual([old.pending, old.observedAt, old.bots.map((bot) => bot.status)], [true, new Date(T0).toISOString(), ['idle', 'idle']], 'the kept answer says how old it is');
+  await new Promise((resolve) => setImmediate(resolve));
+  slow = false;
+  waiting.forEach((go) => go());
+  assert.equal((await work.readSnapshot({ displayName: named })).pending, false);
+  assert.equal(calls.length, 6);
+
+  const down = new OabcOwnerListService(fakeOrca({ roster: new Error('ENOENT') }));
+  const closed = await down.readReports(named, { now: true });
+  assert.deepEqual([closed.pending, closed.state], [false, 'unavailable']);
+  const reports = new OabcOwnerListService(fakeOrca({ items: { Alpha: [DONE] } }));
+  assert.equal((await reports.readReports(named, { now: true })).state, 'ready');
 });
 
 /** The page's editor adapter, run against a real server without a browser. */

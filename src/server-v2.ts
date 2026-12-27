@@ -41,6 +41,8 @@ export interface ServerV2Options {
   rateLimiter?: AuthRateLimiter;
   /** Injectable so tests never spawn Tailscale/Cloudflare/Orca commands. */
   cliRunner?: CliRunner;
+  /** Reuses Orca's bot list for display reads for up to a minute (the real server). */
+  reuseBotList?: boolean;
   /** Injectable clock for the rate limiter and pairing codes. */
   now?: () => number;
   /** Injectable progressive-delay timer (design §3.5 W3) so tests never sleep. */
@@ -509,8 +511,11 @@ export function createServerV2(store: Store, options: ServerV2Options = {}): Ser
   // live installation. A temporary data dir or a test/dev harness gets a
   // deterministic fake provider instead (see src/remote-access.ts).
   const cliRunner = resolveRemoteAccessCliRunner({ runner: options.cliRunner, dataDir: store.root });
-  const localCliRunner = shareBotList(resolveLocalReadCliRunner(cliRunner));
   const now = options.now ?? (() => Date.now());
+  const localCliRunner = shareBotList(
+    resolveLocalReadCliRunner(cliRunner),
+    options.reuseBotList ? { freshMs: 5_000, keepMs: 60_000, now } : undefined,
+  );
   const delay = options.delayFn ?? options.delay ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const oabcLiveRead = new OabcLiveReadService(store, {
     cliRunner: localCliRunner,
@@ -657,7 +662,7 @@ export function createServerV2(store: Store, options: ServerV2Options = {}): Ser
         isRemote: !loopbackDirect,
         rateLimiter,
         cliRunner,
-        localCliRunner: shareBotList(localCliRunner, true),
+        localCliRunner,
         now,
         listenPort,
         delay,

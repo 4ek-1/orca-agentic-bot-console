@@ -581,31 +581,57 @@ export function parseBotList(payload: unknown): DiscoveredBot[] {
   return bots;
 }
 
+const botListReads = new WeakMap<CliRunner, (fresh: boolean) => Promise<CliRunResult>>();
+
 /**
- * Shares one `orca bot list --json` between callers that ask at the same time:
- * every Orca command starts a process, and on Windows several at once slow each
- * other down. With `keep`, for the runner of a single request, the answer also
- * serves the later reads of that request, so they all see the same bots. A
- * failed read is never kept, and every other command passes through untouched.
+ * A runner whose bot list is shared by every display read (`listBots`). Each
+ * Orca command starts a process, and on Windows several at once only slow each
+ * other down. Callers that ask at the same time share one command. With
+ * `reuse`, an answer also serves for `freshMs`, and until `keepMs` it is
+ * returned at once while a newer one is read. A failed read is never kept.
+ *
+ * The runner itself passes every command through, so `listBotsStrict` (the
+ * relation check before a write) always asks Orca. An explicit refresh asks
+ * Orca too, and its answer replaces the shared one.
  */
-export function shareBotList(runner: CliRunner, keep = false): CliRunner {
-  let shared: Promise<CliRunResult> | null = null;
-  return (file, args, options) => {
-    if (file !== 'orca' || args.join(' ') !== 'bot list --json') return runner(file, args, options);
-    if (shared) return shared;
-    const current = runner(file, args, options);
-    shared = current;
-    const forget = () => {
-      if (shared === current) shared = null;
+export function shareBotList(
+  runner: CliRunner,
+  reuse?: { freshMs: number; keepMs: number; now?: () => number },
+): CliRunner {
+  const shared: CliRunner = (file, args, options) => runner(file, args, options);
+  const now = reuse?.now ?? Date.now;
+  let last: { at: number; result: CliRunResult } | null = null;
+  let running: Promise<CliRunResult> | null = null;
+  const read = (): Promise<CliRunResult> => {
+    const current = runBotList(runner);
+    running = current;
+    const settle = (value: typeof last): void => {
+      // A read that a newer one has overtaken must not replace its answer.
+      if (running !== current) return;
+      running = null;
+      last = value;
     };
-    current.then(keep ? () => undefined : forget, forget);
+    current.then((result) => settle({ at: now(), result }), () => settle(null));
     return current;
   };
+  botListReads.set(shared, (fresh) => {
+    if (fresh) return read();
+    const age = reuse && last ? now() - last.at : Infinity;
+    if (!reuse || !last || age < 0 || age >= reuse.keepMs) return running ?? read();
+    if (age >= reuse.freshMs && !running) read().catch(() => undefined);
+    return Promise.resolve(last.result);
+  });
+  return shared;
 }
 
-/** Runs `orca bot list --json` and returns the normalized bot list. */
-export async function listBots(runner: CliRunner = defaultCliRunner): Promise<DiscoveredBot[]> {
-  const { stdout } = await runner('orca', ['bot', 'list', '--json'], { timeoutMs: CLI_TIMEOUT_MS });
+function runBotList(runner: CliRunner): Promise<CliRunResult> {
+  return runner('orca', ['bot', 'list', '--json'], { timeoutMs: CLI_TIMEOUT_MS });
+}
+
+/** Runs `orca bot list --json` and returns the normalized bot list. `fresh` asks Orca even when an answer is shared. */
+export async function listBots(runner: CliRunner = defaultCliRunner, fresh = false): Promise<DiscoveredBot[]> {
+  const shared = botListReads.get(runner);
+  const { stdout } = await (shared ? shared(fresh) : runBotList(runner));
   return parseBotList(parseCliJson(stdout));
 }
 
