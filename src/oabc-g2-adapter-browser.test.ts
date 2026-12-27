@@ -994,7 +994,7 @@ async function enablePage(cdp: CdpClient, baseUrl: string): Promise<void> {
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: 1280, height: 900, deviceScaleFactor: 1, mobile: false,
   });
-  await cdp.send('Page.navigate', { url: baseUrl });
+  await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
   await waitForExpression(
     cdp,
     "document.readyState === 'complete' && !!document.querySelector('#shell:not(.hidden) #oabcSurface')",
@@ -1135,7 +1135,7 @@ async function startG2BrowserFixture(
       await browser.cdp.send('Emulation.setDeviceMetricsOverride', {
         width: 1280, height: 900, deviceScaleFactor: 1, mobile: false,
       });
-      await browser.cdp.send('Page.navigate', { url: baseUrl });
+      await browser.cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
       await waitForExpression(
         browser.cdp,
         "document.readyState === 'complete' && !document.getElementById('confirmRow').classList.contains('hidden')",

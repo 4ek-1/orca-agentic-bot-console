@@ -244,6 +244,10 @@
   text-align: center;
   flex: none;
 }
+#oabcSurface .oabc-rail .oabc-new-page {
+  margin-top: auto;
+  text-decoration: underline;
+}
 #oabcSurface .oabc-drawer-close {
   display: none;
   margin-top: 16px;

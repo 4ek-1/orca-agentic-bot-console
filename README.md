@@ -201,11 +201,13 @@ scheduler/notify ring ยังอยู่ในหน่วยความจ�
 (51 `dist-test` + `tools/oabc-visual-cleanup.test.mjs`). รายละเอียดทั้งหมดอยู่ใน `docs/handbook/known-issues.md`
 และ `docs/handbook/architecture.md`.
 
-## หน้าใหม่ รุ่นทดลอง (`/next.html`)
+## หน้าหลักใหม่
 
-เปิด `http://127.0.0.1:3000/next.html` แล้วเข้าสู่ระบบได้ที่หน้านั้นเลย หน้าหลักบอกเรื่องที่บอทรอคำตอบ สถานะบอท และโควตาที่ใช้ไป
+เปิด `http://127.0.0.1:3000/` จะเจอหน้าใหม่ หน้าหลักบอกเรื่องที่บอทรอคำตอบ สถานะบอท และโควตาที่ใช้ไป
 ปุ่ม "ไปตอบใน Orca" เปิดแชตใน Orca ให้ตอบที่นั่น มีหน้าทีมบอท โปรเจกต์ ประวัติ รายงาน และตั้งค่าครบ
-บนมือถือเห็นชื่อบอท สถานะ และจำนวนเรื่องที่รอ โดยไม่เห็นข้อความของบอท หน้าเดิมยังเป็นหน้าหลักและทำงานเหมือนเดิมทุกอย่าง
+เลือกภาษาไทยหรืออังกฤษได้ที่ ตั้งค่า > ทั่วไป หรือที่หน้าเข้าสู่ระบบ
+บนมือถือเห็นชื่อบอท สถานะ และจำนวนเรื่องที่รอ โดยไม่เห็นข้อความของบอท
+หน้าเดิมยังเปิดได้ที่ `http://127.0.0.1:3000/index.html` หรือลิงก์ "หน้าเดิม" ในหน้าใหม่ และทำงานเหมือนเดิมทุกอย่าง
 
 ## นโยบาย Swarm ในหน้าตั้งค่าแผนก (P2 chunk 16)
 
@@ -383,7 +385,7 @@ build ท้องถิ่นที่ไม่ต้องใช้ key ใช
 
 เจ้าของยืนยันและอนุมัติให้เผยแพร่ชุดทรัพย์สินแบรนด์ OABC และทรัพย์สินที่พัฒนาต่อทั้งหมดใน repository นี้ (`public/assets/brand/`, `src-tauri/icons/`, `docs/brand/`, และ `public/favicon.ico`) ต่อสาธารณะภายใต้สัญญาอนุญาต MIT (ดู [LICENSE](./LICENSE)) รายละเอียดที่มาและแนวทางใช้งานแบรนด์อยู่ใน [docs/brand/OABC-design.md](docs/brand/OABC-design.md)
 
-`public/favicon.ico` สร้างขึ้นใหม่จากไฟล์ไอคอนแบรนด์ที่อนุมัติแล้ว `public/assets/brand/OABC-app-icon.png` (512×512) โดยย่อเป็น 32×32 ไอคอน ICO แบบ 32-bit BGRA (bicubic resampling) ที่มาและค่า SHA-256 บันทึกไว้ใน [docs/brand/OABC-design.md](docs/brand/OABC-design.md) และประกาศคอมโพเนนต์ MPL-2.0 อยู่ใน [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+`public/favicon.ico` สร้างขึ้นใหม่จากไฟล์ไอคอนแบรนด์ที่อนุมัติแล้ว `public/assets/brand/OABC-app-icon.png` (512×512) เป็นไอคอน ICO แบบ 32-bit BGRA ขนาด 32×32 ด้วย `tools/oabc-icons.py` ที่มาและค่า SHA-256 บันทึกไว้ใน [docs/brand/OABC-design.md](docs/brand/OABC-design.md) และประกาศคอมโพเนนต์ MPL-2.0 อยู่ใน [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
 ## License
 

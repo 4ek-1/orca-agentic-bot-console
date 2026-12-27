@@ -151,7 +151,10 @@ test('temporary DATA_DIR startup serves health, shell, fixtures and static asset
   assert.equal(healthBody.bindHost, '127.0.0.1');
   assert.equal(healthBody.port, (server?.address() as { port: number }).port);
 
-  const page = await fetch(`${baseUrl}/`, { headers: { cookie: sessionCookie } });
+  const first = await fetch(`${baseUrl}/`, { headers: { cookie: sessionCookie } });
+  assert.equal(first.status, 200);
+  assert.match(await first.text(), /src="\/next\/app\.js/, 'the new page is the first page');
+  const page = await fetch(`${baseUrl}/index.html`, { headers: { cookie: sessionCookie } });
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /id="oabcSurface"/, 'OABC shell must be served');

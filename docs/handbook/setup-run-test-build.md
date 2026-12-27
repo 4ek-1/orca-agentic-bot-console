@@ -547,8 +547,8 @@ OABC stores ด้วย `npm run test:oabc-store`, OABC foundations ด้ว�
   oabc-path-guard,oabc-rules-conflicts,oabc-rules-render,oabc-rules-skills,oabc-rules-store,oabc-rules-target,oabc-scaffold-apply,
   oabc-scaffold-ignore-git,oabc-secret-approvals,oabc-settings-tools,oabc-store,oabc-write-routes,oabc-write,path-containment,policy,quota-policy,
   rate-limit,remote-access,reset-password-cli,routes,server-v2,server,store,types,unicode-case-fold}.js`
-- `public/` ต้องมี 44 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
-  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,door,edit,kit,logo,projects,settings,team}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
+- `public/` ต้องมี 45 ไฟล์และ directory `assets/`, `assets/brand/`, `assets/fonts/`,
+  `components/`, `next/` เท่านั้น (`next.html`, `next/{app,art,door,edit,kit,lang,logo,projects,settings,team}.js`, `next/style.css`, `app.js`, `favicon.ico`, `index.html`, `style.css`, `oabc.js`, `oabc.css`,
   `oabc-home-preview.json`,
   `components/{blocked-panel,choice-list,department-card,departments-panel,
   pairing-modal,profile-editor-state,qr-svg,quota-strip,render-gate,settings-panel}.js` และ OABC brand/font ชุด
@@ -560,7 +560,8 @@ OABC stores ด้วย `npm run test:oabc-store`, OABC foundations ด้ว�
 - `src-tauri/icons/` ต้องมีไฟล์ exact 8 ไฟล์ (`icon.ico` multi-size 16–256,
   `icon.png` 512, `32x32.png`, `128x128.png`, `128x128@2x.png` 256 และ
   `tray-{16,24,32}.png`) และ `bundle.icon` ใน `tauri.conf.json` ต้องตรงกับรายการ
-  ที่อนุมัติแบบ exact; ไฟล์ icon เกินมาหรือหายไปทำให้ build ล้มเหลว
+  ที่อนุมัติแบบ exact; ไฟล์ icon เกินมาหรือหายไปทำให้ build ล้มเหลว. ไอคอนทุกไฟล์และ favicon
+  สร้างด้วย `tools/oabc-icons.py` จากภาพพิกเซลใน `public/next/logo.js`; แก้โลโก้แล้วต้องสร้างใหม่และแก้ค่า SHA-256 ใน `src/brand-assets.test.ts`
 - ทุกไฟล์ใน `dist/` ถูกอ่านและสแกน identifier ต้องห้าม: static key identifier/material,
   key-import API, signing/verification call, proof hook และ test ACL/lock hook — ไม่ใช่แค่
   `oabc-backup.js`/planner สองตัว
@@ -726,4 +727,4 @@ npm run tauri:build            # release build เปิด updater artifacts (�
 1. `git clone --branch new-look <repo>` ลงโฟลเดอร์ใหม่ แล้ว `npm ci`
 2. ปิด OABC ที่ใช้อยู่ คัดลอกโฟลเดอร์ข้อมูล (`DATA_DIR`) ไปไว้นอก repo แล้วเปิดตัวเดิมกลับได้ ห้ามแก้หรือย้ายของเดิม
 3. ตั้ง `DATA_DIR` เป็นชุดที่คัดลอก, `PORT=3100`, `ORCA_CONSOLE_REMOTE_ACCESS=fake` (กันไม่ให้แตะ Tailscale/Cloudflare จริง) แล้ว `npm start`
-4. เปิด `http://127.0.0.1:3100/next.html` แล้วเข้าสู่ระบบด้วยรหัสเดิม (การเปลี่ยนรหัสหรือตั้งค่าในชุดนี้มีผลเฉพาะชุดที่คัดลอก)
+4. เปิด `http://127.0.0.1:3100/` แล้วเข้าสู่ระบบด้วยรหัสเดิม (การเปลี่ยนรหัสหรือตั้งค่าในชุดนี้มีผลเฉพาะชุดที่คัดลอก)

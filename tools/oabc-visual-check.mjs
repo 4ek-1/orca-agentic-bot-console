@@ -287,7 +287,7 @@ async function captureMatrix(baseUrl, cookieName, cookieValue) {
     });
     for (const theme of ['light', 'dark']) {
       for (const language of ['en', 'th']) {
-        await cdp.send('Page.navigate', { url: baseUrl });
+        await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
         await waitForShell();
         await evaluate(`localStorage.setItem('oabc-theme', ${JSON.stringify(theme)}); localStorage.setItem('oabc-lang', ${JSON.stringify(language)}); location.reload()`);
         await waitForShell();
@@ -411,7 +411,7 @@ async function capturePng(name) {
 
 async function checkKeyboard(baseUrl) {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await cdp.send('Page.navigate', { url: baseUrl });
+  await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
   await waitForShell();
   await evaluate("document.getElementById('oabcSearchButton').focus()");
   await pressKey('Tab', 'Tab', 9);
@@ -486,7 +486,7 @@ async function checkZoom(baseUrl) {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: item.width, height: item.height, deviceScaleFactor: item.deviceScaleFactor, mobile: false
     });
-    await cdp.send('Page.navigate', { url: baseUrl });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
     await waitForShell();
     assert.equal(await evaluate('window.innerWidth'), item.width, `${item.name} zoom viewport must be exact`);
     const layout = await evaluate(`(() => {
@@ -534,7 +534,7 @@ async function checkNavigationHeadingVisibility(baseUrl) {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: item.width, height: item.height, deviceScaleFactor: item.deviceScaleFactor, mobile: item.mobile
     });
-    await cdp.send('Page.navigate', { url: baseUrl });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
     await waitForShell();
     for (const page of ['home', 'settings', 'help']) {
       // Scroll away first so a focus-scroll would be visible if it came back.
@@ -611,7 +611,7 @@ async function checkNavigationHeadingVisibility(baseUrl) {
 
 async function checkHelpBoundaryAndNoNetwork(baseUrl, requests) {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await cdp.send('Page.navigate', { url: baseUrl });
+  await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
   await waitForShell();
   await evaluate("document.querySelector('[data-page=\"help\"]').click()");
   await waitUntil(async () => await evaluate("!!document.querySelector('#oabcComing .oabc-help-report')"), 'Help report preview');
@@ -720,7 +720,7 @@ async function checkOfflineFallback(baseUrl) {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   const injected = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: OFFLINE_FIXTURE_SOURCE });
   try {
-    await cdp.send('Page.navigate', { url: baseUrl });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
     await waitForShell();
     await evaluate("localStorage.setItem('oabc-lang', 'en'); localStorage.setItem('oabc-theme', 'light'); location.reload()");
     await waitForShell();
@@ -738,7 +738,7 @@ async function checkOfflineFallback(baseUrl) {
     await capturePng('home-offline-en');
   } finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: injected.identifier }).catch(() => {});
-    await cdp.send('Page.navigate', { url: baseUrl }).catch(() => {});
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` }).catch(() => {});
   }
   console.log('offline fallback checks passed: stale banner, last-good items, disabled actions, no links');
 }
@@ -760,7 +760,7 @@ async function checkSetupWizard(baseUrl) {
     const repeatedSetup = await evaluate(`fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: 'Temporary-Wizard-Skip-8843' }) }).then((response) => response.status)`);
     assert.equal(repeatedSetup, 409, 'browser session must observe setup skip after the wizard completes');
   } finally {
-    await cdp.send('Page.navigate', { url: baseUrl }).catch(() => {});
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` }).catch(() => {});
     cleanupProblems.push(...await stopServer(started.child, 'temporary setup-wizard server'));
   }
   console.log('Setup wizard browser flow passed: fresh setup succeeds and repeated setup is skipped with 409');

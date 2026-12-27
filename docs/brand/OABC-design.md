@@ -78,12 +78,12 @@ unchanged.
 | Output | Location | Notes |
 |---|---|---|
 | Light / dark logo | `public/assets/brand/OABC-logo-{light,dark}.svg` and `.png` | PNG at 3× (1680 × 1320) |
-| App icon | `public/assets/brand/OABC-app-icon.svg` and `.png` | 512 × 512 PNG |
-| Web favicon | `public/favicon.ico` | 32 × 32 single-image ICO derived from `OABC-app-icon.png` (see below) |
+| App icon | `public/assets/brand/OABC-app-icon.svg` and `.png` | 512 × 512 PNG, the pixel orca from `public/next/logo.js` |
+| Web favicon | `public/favicon.ico` | 32 × 32 single-image ICO drawn with `OABC-app-icon.png` (see below) |
 | Splash backdrop | `public/assets/brand/OABC-splash-{light,dark}.svg` and `.png` | 1280 × 800, logo at 280 px |
 | Windows app / installer icon | `src-tauri/icons/icon.ico` | 16/24/32/48/64/128/256 px |
 | Windows PNG icon set | `src-tauri/icons/icon.png`, `32x32.png`, `128x128.png`, `128x128@2x.png` | 512/32/128/256 px |
-| Tray icons | `src-tauri/icons/tray-{16,24,32}.png` | transparent PNG per DPI |
+| Tray icons | `src-tauri/icons/tray-{16,24,32}.png` | transparent PNG per DPI, drawn dot for dot at each size |
 | GitHub social preview | `docs/brand/github-social-preview.png` | 1280 × 640, dark logo on Deep Ink |
 | Space Grotesk variable font | `public/assets/fonts/SpaceGrotesk-VariableFont_wght.ttf` | Google Fonts `ofl/spacegrotesk` |
 | Font licence | `public/assets/fonts/SpaceGrotesk-OFL.txt` | SIL OFL 1.1 |
@@ -100,15 +100,14 @@ bytes are shipped unchanged in `public/assets/fonts/`.
 `public/favicon.ico` is derived from the approved OABC brand asset
 `public/assets/brand/OABC-app-icon.png`, not from unrelated artwork:
 
+- Artwork: the original pixel orca curled into an O, in `public/next/logo.js`
+  (24 and 48 dot versions). `tools/oabc-icons.py` draws every size from it.
 - Source: `public/assets/brand/OABC-app-icon.png`, 512 × 512 PNG, SHA-256
-  `720b63be0997c2802669b0891ce628aeef0dbe9f170e4064b8e4a3928651abd4`.
-- Derivation: high-quality bicubic downscale of the full 512 × 512 source to
-  32 × 32, written as a single-entry 32-bit BGRA ICO (BITMAPINFOHEADER with
-  40-byte header and zeroed AND mask), 4,286 bytes.
-- Output SHA-256:
-  `40022c7056d093d28f15f40753614cc22a4565fc11858b332c7864936fc71d86`.
-- The earlier 32 × 32 favicon first tracked in commit `8cd7f69` had no recorded
-  lineage and used non-approved colours; it is replaced by this derived icon.
+  `c2a91aef016e0d37e6384807c3f23948b4fe8187ee2572dc483f440b1041d470`.
+- Output: a single-entry 32 × 32 32-bit BGRA ICO, SHA-256
+  `6bccde8b37f79e0ce1c6f8d5518e7d322acd2634fddfe9e940cbf9e9bb3ad314`.
+- It replaces the earlier "ABC in a ring" icon. The light and dark logos and the
+  splash images still show that earlier mark and are used by the previous page only.
 
 ## License, ownership and disclaimer
 

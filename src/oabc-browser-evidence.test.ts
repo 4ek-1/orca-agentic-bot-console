@@ -953,7 +953,7 @@ async function enablePage(cdp: CdpClient, baseUrl: string): Promise<void> {
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: 1280, height: 900, deviceScaleFactor: 1, mobile: false,
   });
-  await cdp.send('Page.navigate', { url: baseUrl });
+  await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
   await waitForExpression(
     cdp,
     "document.readyState === 'complete' && !!document.querySelector('#shell:not(.hidden) #oabcSurface')",
@@ -1407,7 +1407,7 @@ test('real Chrome T11: two editors retain and recover their own stale profile pa
     readRecorder.assertNone();
 
     // 3. A second tab loads the same snapshot.
-    const second = await openNewTab(browser.browserCdp, browser.port, baseUrl);
+    const second = await openNewTab(browser.browserCdp, browser.port, `${baseUrl}/index.html`);
     tab2 = second.cdp;
     await tab2.send('Page.enable');
     await tab2.send('Runtime.enable');
@@ -3575,7 +3575,7 @@ test('real Chrome G2 fix2 T12: a truncated live Save response is ambiguous after
     const [A, B, C] = profiles;
     const proxy = await startBrokenResponseProxy(baseUrl, ['/api/profiles', '/api/active', '/api/profiles/']);
     proxyServer = proxy.server;
-    const streamTab = await openNewTab(browser.browserCdp, browser.port, proxy.url);
+    const streamTab = await openNewTab(browser.browserCdp, browser.port, `${proxy.url}/index.html`);
     streamCdp = streamTab.cdp;
     await streamCdp.send('Network.enable');
     await streamCdp.send('Page.enable');
@@ -3805,7 +3805,7 @@ test('real Chrome T14: the one OABC-to-Legacy entry works with an owner and a pa
     assert.equal(redeemed.status, 200, 'the paired device redeems the code');
     const context = await browser.browserCdp.send('Target.createBrowserContext') as { browserContextId: string };
     pairedBrowserContextId = context.browserContextId;
-    const pairedTab = await openNewTab(browser.browserCdp, browser.port, baseUrl, pairedBrowserContextId);
+    const pairedTab = await openNewTab(browser.browserCdp, browser.port, `${baseUrl}/index.html`, pairedBrowserContextId);
     pairedCdp = pairedTab.cdp;
     await pairedCdp.send('Network.enable');
     await pairedCdp.send('Page.enable');

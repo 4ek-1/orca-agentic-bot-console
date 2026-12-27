@@ -380,7 +380,7 @@ function resolveStaticFile(publicDir: string, pathname: string): string | null {
     return null;
   }
   if (decoded.includes('\0')) return null;
-  const relative = decoded === '/' ? 'index.html' : decoded.replace(/^[/\\]+/, '');
+  const relative = decoded === '/' ? 'next.html' : decoded.replace(/^[/\\]+/, '');
   const candidate = path.resolve(publicDir, relative);
   let real: string;
   try {

@@ -119,7 +119,6 @@ test('logo SVGs use only the approved #FF5C16 accent and keep the kit geometry',
   const files: Array<[string, number]> = [
     ['public/assets/brand/OABC-logo-light.svg', 2],
     ['public/assets/brand/OABC-logo-dark.svg', 2],
-    ['public/assets/brand/OABC-app-icon.svg', 1],
   ];
   for (const [file, accents] of files) {
     const source = fs.readFileSync(path.join(projectRoot, file), 'utf8');
@@ -128,6 +127,10 @@ test('logo SVGs use only the approved #FF5C16 accent and keep the kit geometry',
     assert.match(source, /viewBox="0 0 (?:512 512|560 440)"/, `${file} viewBox`);
     assert.match(source, /#0A1628/, `${file} Deep Ink`);
   }
+  const icon = fs.readFileSync(path.join(projectRoot, 'public/assets/brand/OABC-app-icon.svg'), 'utf8');
+  assert.match(icon, /viewBox="0 0 51 51"/);
+  assert.match(icon, /shape-rendering="crispEdges"/);
+  assert.doesNotMatch(icon, /<script|href=|url\(/);
   const light = fs.readFileSync(path.join(projectRoot, 'public/assets/brand/OABC-logo-light.svg'), 'utf8');
   const dark = fs.readFileSync(path.join(projectRoot, 'public/assets/brand/OABC-logo-dark.svg'), 'utf8');
   assert.match(light, /fill="#FFFFFF"/);
@@ -186,10 +189,10 @@ test('Space Grotesk font bytes and SIL OFL notice are unchanged and documented',
 test('public favicon is derived from the approved OABC app icon and notices cover MPL-2.0 crates', () => {
   const favicon = path.join(projectRoot, 'public', 'favicon.ico');
   assert.deepEqual(icoEntries(favicon), [32]);
-  assert.equal(sha256(favicon), '40022c7056d093d28f15f40753614cc22a4565fc11858b332c7864936fc71d86');
+  assert.equal(sha256(favicon), '6bccde8b37f79e0ce1c6f8d5518e7d322acd2634fddfe9e940cbf9e9bb3ad314');
   assert.equal(
     sha256(path.join(projectRoot, 'public', 'assets', 'brand', 'OABC-app-icon.png')),
-    '720b63be0997c2802669b0891ce628aeef0dbe9f170e4064b8e4a3928651abd4',
+    'c2a91aef016e0d37e6384807c3f23948b4fe8187ee2572dc483f440b1041d470',
   );
 
   const guide = fs.readFileSync(path.join(projectRoot, 'docs', 'brand', 'OABC-design.md'), 'utf8');

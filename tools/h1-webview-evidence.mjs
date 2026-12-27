@@ -191,7 +191,7 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Network.enable');
-  await send('Page.reload', { ignoreCache: true });
+  await send('Page.navigate', { url: `${baseUrl}/index.html` }); // the old page: / is the new one
   await new Promise((resolve) => setTimeout(resolve, 500));
 
   const ready = await waitFor(`(() => {

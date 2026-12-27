@@ -1547,7 +1547,7 @@ test('P2 migration keeps a legacy owner login, skips setup, and serves the exist
     const authenticated = await authenticatedState.json() as Record<string, unknown>;
     assert.equal(authenticated.authenticated, true);
     assert.equal(authenticated.needsSetup, false);
-    const legacyPage = await fetch(`${baseUrl}/`, { headers: { cookie } });
+    const legacyPage = await fetch(`${baseUrl}/index.html`, { headers: { cookie } });
     const html = await legacyPage.text();
     assert.equal(legacyPage.status, 200);
     assert.match(html, /id="legacySurface"/);
@@ -2598,7 +2598,7 @@ test('real browser interaction enforces per-action owner re-auth for public mode
     });
     const requests = recordNetwork(cdp);
 
-    await cdp.send('Page.navigate', { url: baseUrl });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
     await waitForExpression(
       cdp,
       "document.readyState === 'complete' && !!document.querySelector('#shell:not(.hidden) #oabcSurface')",
@@ -6485,7 +6485,7 @@ test('Part F WebView flow in real headless Chrome: backup settings, Git refusal,
       const written = await writeOabcMarker(dataDir, 'bot_fixture', checkpoint);
       assert.equal(written.ok, true, JSON.stringify(written));
     };
-    await cdp.send('Page.navigate', { url: baseUrl });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
     await waitForExpression(
       cdp,
       "document.readyState === 'complete' && !!document.querySelector('#shell:not(.hidden) #oabcSurface')",

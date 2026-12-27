@@ -4,7 +4,7 @@
 const makeEditor = (hook) => {
   const R = window.OrcaProfileEditorState, copy = (v) => JSON.parse(JSON.stringify(v));
   const PLACE = /^(?:agent|provider_[a-f0-9]{8}|model_[a-f0-9]{8})$/, HIDDEN = '__redacted__', LISTS = ['workers', 'reviewers', 'escalationWorkers'];
-  let S = R.createState({ language: 'th' });
+  let S = R.createState({ language: tr.lang });
   // info = ส่วนของ /api/state ที่ไม่ใช่โปรไฟล์, names = ชื่อจริงจาก /api/oabc/names (เฉพาะบนคอม)
   const E = { info: undefined, names: undefined };
 
@@ -66,7 +66,7 @@ const makeEditor = (hook) => {
   }
 
   // ---------- คำขอไปเซิร์ฟเวอร์ ----------
-  const say = (body, status) => (typeof body?.error === 'string' && /[ก-๙]/.test(body.error) ? body.error : status === 429 ? 'กดถี่เกินไป รอสักครู่แล้วลองใหม่' : status >= 500 ? 'โปรแกรม OABC ทำรายการนี้ไม่สำเร็จ' : '');
+  const say = (body, status) => (tr.lang === 'en' ? tr.err(body?.code, status) : typeof body?.error === 'string' && /[ก-๙]/.test(body.error) ? body.error : status === 429 ? tr('กดถี่เกินไป รอสักครู่แล้วลองใหม่') : status >= 500 ? tr('โปรแกรม OABC ทำรายการนี้ไม่สำเร็จ') : '');
   async function call(path, method, body) {
     try { return await hook.api(path, body ? { method, body: JSON.stringify(body) } : { method }); } catch { return { status: 0, ok: false, body: null }; }
   }
@@ -99,7 +99,7 @@ const makeEditor = (hook) => {
   }
   async function template(f) {
     // ตอนยังไม่มีโปรไฟล์เลย ตัวแก้ตั้งชื่อภาษาอังกฤษมาให้ เปลี่ยนเป็นไทย
-    const r = await call(f.path, f.method, f.body.name === 'New profile' ? { name: 'โปรไฟล์ใหม่' } : f.body), id = { requestId: f.requestId, targetKey: f.targetKey }, v = R.view(S), ids = [...v.picker.map((p) => p.id), ...v.records.map((x) => x.profileId)], got = r.ok ? R.validateTemplateSuccess(r.body, ids) : { valid: false };
+    const r = await call(f.path, f.method, f.body.name === 'New profile' ? { name: tr('โปรไฟล์ใหม่') } : f.body), id = { requestId: f.requestId, targetKey: f.targetKey }, v = R.view(S), ids = [...v.picker.map((p) => p.id), ...v.records.map((x) => x.profileId)], got = r.ok ? R.validateTemplateSuccess(r.body, ids) : { valid: false };
     if (r.status === 401) hook.lost(); send(got.valid ? { type: 'templateSuccess', ...id, profile: got.profile } : { type: 'templateError', ...id, status: r.status, code: r.body?.code || '' });
   }
 
@@ -117,7 +117,7 @@ const makeEditor = (hook) => {
   addEventListener('beforeunload', (e) => { if (R.view(S).status.hasUnsavedWork) { e.preventDefault(); e.returnValue = ''; } });
 
   return Object.assign(E, {
-    send, thai, view: () => R.view(S), message: (id, p) => R.message('th', id, p || {}), say, call, copy, deptOf, profileOf, listIn, pick, rawOf, gone, firstBad, modelId, modelsOf, agentsOf, providers, effortsOf, prov, HIDDEN,
+    send, thai, view: () => R.view(S), message: (id, p) => R.message(tr.lang, id, p || {}), say, call, copy, deptOf, profileOf, listIn, pick, rawOf, gone, firstBad, modelId, modelsOf, agentsOf, providers, effortsOf, prov, HIDDEN,
     load(newer = true) { if (loading) { again ||= newer || R.view(S).auth.lost; return; } send({ type: R.view(S).auth.lost ? 'authResumeStart' : 'reloadStart' }); }, loading: () => loading > 0, loaded: () => last,
     // แก้ฉบับร่าง: ได้โปรไฟล์ที่เติมค่าครบแล้วมาแก้ตรง ๆ
     edit(f) { const p = profileOf(R.view(S).draft); if (!p) return; f(p); for (const k in p.departments) p.departments[k] = deptOf(p.departments[k]); send({ type: 'edit', draft: p }); },

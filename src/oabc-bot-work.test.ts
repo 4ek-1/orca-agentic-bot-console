@@ -258,15 +258,51 @@ test('the phone route: names for a paired device only, nothing signed out, the r
   }
 });
 
-test('the new page loads only its own files and stays apart from the old page', async () => {
+test('the new page loads only its own files', async () => {
   const page = await readFile('public/next.html', 'utf8');
   const sources = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(sources.includes('/next/app.js') && sources.includes('/next/style.css'));
   for (const source of sources) assert.match(source, /^(\/(next|assets)\/|\/components\/(?:profile-editor-state|qr-svg)\.js$|\/favicon\.ico$|#)/, source);
   assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/, 'the CSP blocks inline script');
-  for (const file of ['app.js', 'art.js', 'door.js', 'edit.js', 'kit.js', 'logo.js', 'projects.js', 'settings.js', 'style.css', 'team.js']) {
+  for (const file of ['app.js', 'art.js', 'door.js', 'edit.js', 'kit.js', 'lang.js', 'logo.js', 'projects.js', 'settings.js', 'style.css', 'team.js']) {
     assert.doesNotMatch(await readFile(`public/next/${file}`, 'utf8'), /https?:\/\/(?!www\.w3\.org\/)/, `${file} calls nothing outside`);
   }
   const old = await readFile('public/index.html', 'utf8');
-  assert.doesNotMatch(old, /\/next/, 'the page in use does not link to the new one yet');
+  assert.match(old, /<a class="oabc-new-page" href="\/">/, 'the old page links back');
+});
+
+test('/ is the new page and the old page stays at /index.html', async () => {
+  const dir = await createSuiteTempDir('oabc-root-');
+  dirs.push(dir);
+  const store = new Store(dir);
+  await store.init();
+  const server = createServerV2(store, { cliRunner: fakeOrca({}) });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const text = async (path: string) => (await fetch(base + path)).text();
+  assert.equal(await text('/'), await readFile('public/next.html', 'utf8'));
+  assert.equal(await text('/next.html'), await text('/'));
+  assert.equal(await text('/index.html'), await readFile('public/index.html', 'utf8'));
+});
+
+test('every Thai text on the new page has an English one with the same values', async () => {
+  const lang = await readFile('public/next/lang.js', 'utf8');
+  const quoted = (text: string) => JSON.parse(text) as string;
+  const english = new Map([...lang.matchAll(/^  ("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),$/gm)].map((match) => [quoted(match[1]), quoted(match[2])]));
+  assert.ok(english.size > 600);
+  const values = (text: string) => [...new Set([...text.matchAll(/\{(\d)/g)].map((match) => match[1]))].sort();
+  for (const [thai, text] of english) {
+    assert.doesNotMatch(text, /[\u0e00-\u0e7f]/, thai);
+    assert.deepEqual(values(text), values(thai), thai);
+  }
+  for (const file of ['app.js', 'door.js', 'edit.js', 'projects.js', 'settings.js', 'team.js']) {
+    const source = await readFile(`public/next/${file}`, 'utf8');
+    const keys = [...source.matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)].map((match) => match[1].replace(/\\n/g, '\n').replace(/\\(.)/g, '$1'));
+    for (const key of keys) assert.ok(english.has(key), `${file}: ${key}`);
+    // Thai outside tr('...') would stay Thai on the English page. Comments, the server's own words and a font probe are fine.
+    const rest = source.replace(/\btr\('(?:[^'\\]|\\.)*'/g, '').replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, '')
+      .replace(/\.includes\('[^']*'\)/g, '').replace(/\/\[ก-๙\]\//g, '').replace("'กA'", '');
+    assert.doesNotMatch(rest, /[\u0e00-\u0e7f]/, file);
+  }
 });

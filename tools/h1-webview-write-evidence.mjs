@@ -340,7 +340,7 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Network.enable');
-  await send('Page.reload', { ignoreCache: true });
+  await send('Page.navigate', { url: `${baseUrl}/index.html` }); // the old page: / is the new one
   await waitFor("!!document.getElementById('oabcSurface') && !document.getElementById('shell').classList.contains('hidden')", 'the shell');
   await waitFor("!!document.querySelector('#oabcSurface [data-page=\"settings\"]')", 'the OABC rail');
 } catch (error) {

@@ -184,8 +184,9 @@ async function pageEditor(base: string, cookie: string) {
   const idle: Array<() => void> = [];
   let open = 0;
   const window: Record<string, unknown> = {};
-  const context = vm.createContext({ window, addEventListener: () => undefined, console, JSON, Promise });
+  const context = vm.createContext({ window, get tr() { return window.tr; }, addEventListener: () => undefined, console, JSON, Promise });
   vm.runInContext(await readFile('public/components/profile-editor-state.js', 'utf8'), context);
+  vm.runInContext(await readFile('public/next/lang.js', 'utf8'), context);
   vm.runInContext(`${await readFile('public/next/edit.js', 'utf8')}\nglobalThis.makeEditor = makeEditor;`, context);
   const make = vm.runInContext('makeEditor', context) as (hook: Record<string, unknown>) => any;
   const editor = make({
