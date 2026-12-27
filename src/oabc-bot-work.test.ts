@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile, rm } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { CliRunner } from './adapters/orca-cli';
+import { defaultCliRunner, type CliRunner } from './adapters/orca-cli';
 import { OabcBotWorkService, parseBotItems } from './oabc-bot-work';
+import { createFakeRemoteAccessRunner } from './remote-access';
+import { localBotsCliRunner } from './oabc-write-routes';
 import { createServerV2 } from './server-v2';
 import { Store } from './store';
 import { createSuiteTempDir } from './test-temp-dirs';
@@ -122,6 +124,14 @@ test('reads are shared, cached for five seconds, and only read from Orca', async
   await service.readSnapshot(named);
   assert.equal(calls.length, 12);
   for (const args of calls) assert.match(args.join(' '), /^bot (list|item list) /);
+});
+
+test('a trial copy still reads the real Orca, while an injected runner is kept', async () => {
+  assert.equal(localBotsCliRunner({ cliRunner: createFakeRemoteAccessRunner() }), defaultCliRunner);
+  const injected = fakeOrca({});
+  assert.equal(localBotsCliRunner({ cliRunner: injected }), injected);
+  const routes = await readFile('src/routes.ts', 'utf8');
+  assert.doesNotMatch(routes, /oabcBotWork\(ctx\.store, ctx\.cliRunner/, 'both routes go through localBotsCliRunner');
 });
 
 test('openChat opens only a chat from the last read', async () => {

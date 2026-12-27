@@ -3,7 +3,7 @@
 ## [2026-12-27 12:15] build | รอบ 1: หน้าหลักใหม่ที่อ่านข้อมูลจริง
 
 - By: Claude
-- Did: เพิ่ม `/next.html` กับ `public/next/`, ฟอนต์ Chakra Petch, `src/oabc-bot-work.ts` กับ route `GET /api/oabc/bot-work` และ `POST /api/oabc/bot-work/open`, เทสต์ 8 ข้อ, คู่มือ, สกิลหน้าตา และความจำชุดนี้ หน้าเดิมเปลี่ยนแค่ข้อความผิดพลาด `ORCA_UNAVAILABLE` หนึ่งบรรทัด
+- Did: เพิ่ม `/next.html` กับ `public/next/`, ฟอนต์ Chakra Petch, `src/oabc-bot-work.ts` กับ route `GET /api/oabc/bot-work` และ `POST /api/oabc/bot-work/open`, เทสต์ 9 ข้อ, คู่มือ, สกิลหน้าตา และความจำชุดนี้ หน้าเดิมเปลี่ยนแค่ข้อความผิดพลาด `ORCA_UNAVAILABLE` หนึ่งบรรทัด
 - Why: รวมหน้าตาเก่ากับใหม่เป็นหน้าเดียว โดยให้ลองของจริงได้ทีละรอบ
 - Checked: Chromium บน Linux ด้วยข้อมูลสมมติ 13 ขนาดจอ ปัดเปลี่ยนเมนู ปุ่มทุกปุ่ม · ชุดทดสอบทั้งหมดบน Linux: ไม่มีเทสต์ที่เคยผ่านแล้วไม่ผ่าน (19 ไฟล์ไม่ผ่านอยู่ก่อนเพราะต้องใช้ Windows)
 - ไม่ได้ตรวจ: Orca จริง, Windows, WebView2, มือถือจริง, `npm test` เต็มชุดบน Windows, `cargo test` (ไม่ได้แก้ Rust)

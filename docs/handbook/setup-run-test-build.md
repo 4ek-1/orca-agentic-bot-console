@@ -719,3 +719,10 @@ npm run tauri:build            # release build เปิด updater artifacts (�
 | ข้อมูลไม่อยู่ที่ที่คิด | ตรวจ `DATA_DIR`/`ORCA_CONSOLE_DATA_DIR` และโหมด (web ใช้ `./data`, desktop ใช้ `%USERPROFILE%\.orca\console-data`) |
 
 การเซ็นและปล่อย release อยู่ใน [`release.md`](./release.md)
+
+## ลองหน้าใหม่โดยไม่แตะตัวที่ใช้อยู่
+
+1. `git clone --branch new-look <repo>` ลงโฟลเดอร์ใหม่ แล้ว `npm ci`
+2. ปิด OABC ที่ใช้อยู่ คัดลอกโฟลเดอร์ข้อมูล (`DATA_DIR`) ไปไว้นอก repo แล้วเปิดตัวเดิมกลับได้ ห้ามแก้หรือย้ายของเดิม
+3. ตั้ง `DATA_DIR` เป็นชุดที่คัดลอก, `PORT=3100`, `ORCA_CONSOLE_REMOTE_ACCESS=fake` (กันไม่ให้แตะ Tailscale/Cloudflare จริง) แล้ว `npm start`
+4. เข้าสู่ระบบที่ `http://127.0.0.1:3100/` ด้วยรหัสเดิม แล้วเปิด `http://127.0.0.1:3100/next.html`

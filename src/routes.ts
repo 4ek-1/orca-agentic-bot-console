@@ -4671,7 +4671,7 @@ function rejectRemoteBotWork(ctx: ApiRouteContext): boolean {
 async function handleOabcBotWork(ctx: ApiRouteContext): Promise<void> {
   if (rejectRemoteBotWork(ctx)) return;
   await registerAllOutboundIdentifiers(ctx);
-  const snapshot = await oabcBotWork(ctx.store, ctx.cliRunner, ctx.now).readSnapshot({
+  const snapshot = await oabcBotWork(ctx.store, localBotsCliRunner(ctx), ctx.now).readSnapshot({
     fresh: ctx.url.searchParams.get('fresh') === '1',
     displayName: (bot) => ownerVisibleDisplayName(bot.name, bot.id, departmentKey(bot.name)),
   });
@@ -4687,7 +4687,7 @@ async function handleOabcBotWorkOpen(ctx: ApiRouteContext): Promise<void> {
     sendJson(ctx.res, 400, { ok: false, error: 'ข้อมูลที่ส่งมาไม่ถูกต้อง', code: 'INVALID_INPUT' });
     return;
   }
-  const outcome = await oabcBotWork(ctx.store, ctx.cliRunner, ctx.now).openChat(key);
+  const outcome = await oabcBotWork(ctx.store, localBotsCliRunner(ctx), ctx.now).openChat(key);
   if (outcome === 'opened') sendJson(ctx.res, 200, { ok: true });
   else if (outcome === 'not-found') sendJson(ctx.res, 404, { ok: false, error: 'ไม่พบเรื่องนี้แล้ว', code: 'NOT_FOUND' });
   else sendJson(ctx.res, 502, { ok: false, error: 'เปิดแชตใน Orca ไม่ได้', code: 'ORCA_UNAVAILABLE' });
