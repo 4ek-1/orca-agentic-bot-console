@@ -601,9 +601,13 @@ loopback-only table assertions แทน พร้อม contract test สแก
 identifier = `com.orca.oabc` และ updater endpoint ชี้ `4ek-1/orca-agentic-bot-console`; ติดตั้งแบบ per-user NSIS
 `currentUser` ที่ `%LOCALAPPDATA%\Orca Agentic Bot Console`. executable ยังชื่อ `orca-console.exe`,
 `plugins.updater.pubkey` เปลี่ยนเป็น public key ของ OABC updater keypair v2.0.0 (item 190 v2 build) และข้อมูลผู้ใช้ยังอยู่ที่ `%USERPROFILE%\.orca\console-data` เดิม.
-**ยังเปิดอยู่ (P4 migration tradeoff):** การเปลี่ยน identifier ก่อน signed NSIS migration อาจทำให้
-upgrade จาก `com.orca.console`/`%LOCALAPPDATA%\Orca Console` ไม่ต่อเนื่องกัน (registration, shortcut,
-autostart, WebView2 profile) — ต้องตรวจ upgrade path และ clean install จาก installer จริงก่อนปล่อย release.
+**เครื่องที่มีรุ่นก่อนเปลี่ยนชื่อ:** ตัวติดตั้งจับคู่รุ่นเดิมด้วย `productName`. 2.0.0 ที่ปล่อยใน repo นี้ใช้ชื่อ `Orca Agentic Bot Console` อยู่แล้ว
+2.1.0 และการอัปเดตในแอปจึงลงทับที่เดิม. แต่รุ่นที่สร้างก่อนเปลี่ยนชื่อ (`Orca Console`, `com.orca.console`, `%LOCALAPPDATA%\Orca Console`)
+เป็นคนละแอป จึงอยู่ข้างกัน พบจริงเมื่อติดตั้ง 2.1.0 บนเครื่องที่มีรุ่นนั้น แม้ตัวเก่าจะขึ้นเลข 2.0.0 เหมือนกัน. ทั้งสองตัวใช้ข้อมูลที่
+`%USERPROFILE%\.orca\console-data` ชุดเดียวกัน จึงไม่ต้องย้ายข้อมูล แต่ห้ามเปิดพร้อมกัน (`server.lock` จะปฏิเสธตัวที่เปิดทีหลัง).
+ทำครั้งเดียวต่อเครื่อง: ลองตัวใหม่ให้แน่ใจก่อน ปิดทั้งสองตัว (โปรแกรมชื่อ `orca-console.exe` เหมือนกัน) สำรองข้อมูล แล้วถอน “Orca Console”
+จากรายการแอปของ Windows โดยไม่ติ๊กช่องลบข้อมูล. การเปิดพร้อม Windows ของตัวเก่าไม่ย้ายตาม ให้เปิดใหม่ในตัวใหม่.
+ตัวติดตั้งไม่ถอนตัวเก่าให้เอง เพราะรุ่นนั้นไม่เคยอยู่ในหน้า Release ของ repo นี้.
 เช่นเดียวกัน
 signed update/rotation (H07), การ interrupt installer/bridge/reboot/recovery (H08), auto-install,
 WebView2 zoom/keyboard/200% และ screen-reader คู่มือยังไม่ได้ทดสอบในรอบ local นี้. security headers อื่น (§1),

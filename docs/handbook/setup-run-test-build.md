@@ -150,10 +150,7 @@ npm run tauri:dev
   คอมไพล์ได้ executable ชื่อเดิม `orca-console.exe` (ไม่เปลี่ยน binary basename) และ `plugins.updater.pubkey`
   เป็น public key ของ OABC updater keypair v2.0.0 (`%USERPROFILE%\.tauri\oabc-updater.key.pub`);
   native updater เปิดเป็นค่าเริ่มต้น (ปิดด้วย `ORCA_CONSOLE_ENABLE_NATIVE_UPDATER=0`; build `--unsigned` ไม่มีลายเซ็นให้อัปเดต).
-  **NSIS upgrade tradeoff:** การเปลี่ยน identifier จาก `com.orca.console` เป็น `com.orca.oabc` โดยไม่มี
-  signed migration/installer plumbing อาจทำให้เครื่องที่ติดตั้งรุ่นเดิมเห็นเป็นคนละ app identity (Start Menu,
-  Programs and Features, autostart, WebView2 state) แม้ข้อมูลผู้ใช้ที่ `%USERPROFILE%\.orca\console-data`
-  จะอยู่ครบ; ต้องตรวจ upgrade/clean install path จาก installer จริงก่อนปล่อย release (P4 migration)
+  รุ่นก่อนเปลี่ยนชื่อ (`Orca Console`, `com.orca.console`) เป็นคนละแอปในสายตาตัวติดตั้ง จึงไม่ถูกทับ ดูวิธีเก็บให้เหลือแอปเดียวใน `known-issues.md`
 - WebView2 ใช้โหมด `downloadBootstrapper` แบบ silent (ระบุชัดใน `tauri.conf.json`) และหน้าต่าง
   `main` ถูกสร้างหลัง `/api/health` ผ่านเท่านั้น; WebView IPC ได้เฉพาะ permission ของ Rust wrapper
   บน origin `http://127.0.0.1:<port>` แบบ runtime ไม่มี static capability file

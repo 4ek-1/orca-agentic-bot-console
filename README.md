@@ -255,7 +255,7 @@ Windows PowerShell trust resolver ใช้ strict fallback (`GLOBALROOT` canoni
 ตัวติดตั้งเป็น per-user NSIS ที่ `%LOCALAPPDATA%\Orca Agentic Bot Console` (`productName` = `Orca Agentic Bot Console`,
 identifier = `com.orca.oabc`) และติดตั้ง WebView2 Runtime ให้อัตโนมัติเมื่อเครื่องยังไม่มี. executable ที่คอมไพล์ยังชื่อ
 `orca-console.exe` และข้อมูลผู้ใช้เดิมที่ `%USERPROFILE%\.orca\console-data\` ยังใช้ต่อได้โดยไม่ย้ายที่;
-การอัปเกรดจาก installer เดิม (`com.orca.console`) ต้องผ่านขั้นตอน migration ใน P4.
+2.0.0 จากหน้า Release ลงทับได้เลย ส่วนรุ่นเก่าที่ยังชื่อ “Orca Console” (`com.orca.console`) เป็นคนละแอป ให้ถอนเองหลังลองตัวใหม่แล้ว ข้อมูลไม่หาย (ดู `docs/handbook/known-issues.md`).
 ไอคอน Tray ปรับขนาดตาม DPI ของ Windows.
 
 ข้อมูลของโปรแกรม Windows อยู่ที่ `%USERPROFILE%\.orca\console-data\` และจะไม่ถูกลบเมื่ออัปเดต
