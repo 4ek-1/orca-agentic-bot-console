@@ -193,7 +193,8 @@ npm test
 (full run ที่บันทึกไว้ใน `full-run-b2-merge.log`: 1931 tests, 1908 pass, 0 fail, 23 skipped;
 หลัง Part F UI merge บันทึกไว้ใน `full-run-f1-merge.log`: `npm run build`/dist verifier ผ่าน,
 `npm test` ได้ 1942 pass, 1 fail — `dist-test/oabc-foundations.test.js:678` (`withProcessLock`
-release ใต้ live claim contention) คืน `RELEASE_FAILED`/`claim-contended` จาก load/timing flake;
+release ใต้ live claim contention) คืน `RELEASE_FAILED`/`claim-contended` จาก load/timing flake
+(แก้ที่ตัวเทสต์แล้วในรุ่น 2.1.0 ด้วยการให้ release มีเวลา 15 วินาที แทน 1 วินาที);
 rerun `node --test dist-test/oabc-foundations.test.js` แยกเดี่ยวผ่าน 61/61;
 `oabc-part-f-ui.test.js` ยังไม่ถูกลงทะเบียนตอน merge นั้นและลงทะเบียนใน `test:all` แล้ว;
 `node --test dist-test/oabc-ui.test.js dist-test/oabc-part-f-ui.test.js` ผ่าน 113 เทสต์ ไม่มี skip;

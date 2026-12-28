@@ -729,7 +729,10 @@ test('process lock acquires, reports ownership and releases only its own record'
 
 test('process lock contention reports the live holder and succeeds after release', async () => {
   const root = await lockDir();
-  const first = await acquireProcessLock({ root, name: 'alpha' });
+  // A lease releases within the time it was acquired with (at least 1 s). The
+  // waiter below polls every 10 ms, so on a slow or busy disk one second is not
+  // always enough to get a turn. Give release room; the result is what matters.
+  const first = await acquireProcessLock({ root, name: 'alpha', timeoutMs: 15_000 });
   assert.equal(first.ok, true);
   if (!first.ok) return;
 
@@ -741,7 +744,7 @@ test('process lock contention reports the live holder and succeeds after release
     assert.equal(second.holder?.kind, 'process');
   }
 
-  const waiting = acquireProcessLock({ root, name: 'alpha', timeoutMs: 2_000, pollIntervalMs: 10 });
+  const waiting = acquireProcessLock({ root, name: 'alpha', timeoutMs: 20_000, pollIntervalMs: 10 });
   await new Promise((resolve) => setTimeout(resolve, 40));
   assert.deepEqual(await first.lease.release(), { ok: true });
   const later = await waiting;
