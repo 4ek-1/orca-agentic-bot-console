@@ -295,6 +295,7 @@ Frontend ไม่มี build step: `npm run build` แปลงเฉพาะ
 | `src-tauri/src/tray.rs` | เมนู System Tray ภาษาไทย: เปิดโปรแกรม, สถานะโหมด + พอร์ตที่กำลังฟังจริง (`state.port`), คัดลอกลิงก์มือถือ (มีเฉพาะเมื่อเปิดโหมดระยะไกลค้างไว้ตอนเริ่มโปรแกรม), ตรวจอัปเดต, autostart, รีเซ็ตรหัสผ่าน… (`MENU_RESET_PASSWORD`; action refuses with a wait-and-retry message until backend healthcheck succeeds), ออกจากโปรแกรม; รีเฟรชทุก 5 วินาที; ไอคอนเลือก `tray-16/24/32.png` ตาม system DPI |
 | `src-tauri/tauri.conf.json` | Config แอป, resource ที่ bundle (`dist/`, `public/`, `package.json` ใน `server/...` และ `THIRD_PARTY_NOTICES.txt`), NSIS per-user installer + WebView2 `downloadBootstrapper`, updater endpoint + public key, `csp: null` |
 | `tools/update-rehearsal.mjs` | ซ้อมอัปเดตในแอปบน Windows ด้วยแอปแยก (cargo feature `rehearsal`): กุญแจ ข้อมูล พอร์ต และชื่อเป็นของตัวเอง ไม่แตะ OABC ที่ติดตั้งอยู่ ดู `release.md` |
+| `tools/check-installer.mjs` | ตรวจตัวติดตั้งที่สร้างเสร็จ: ขนาด SHA-256 path ของผู้สร้าง และลายเซ็นเทียบกับ public key ใน `tauri.conf.json` อ่านอย่างเดียว ไม่ใช้กุญแจ ดู `release.md` |
 | `src-tauri/build.rs` | ประกาศรายชื่อ Tauri command ให้ permission ถูก generate และสร้าง stub `dist/server.js` เมื่อยังไม่ build |
 | `loopback_remote_capability` ใน `src-tauri/src/lib.rs` | สิทธิ์ IPC แบบ dynamic เฉพาะ WebView `main` และ HTTP loopback origin พอร์ตจริง สำหรับสี่ wrappers ที่ UI ใช้ |
 | `src-tauri/Cargo.toml` | dependencies: Tauri v2 + tray, autostart, clipboard, dialog, single-instance, updater, opener บนแพลตฟอร์มอื่น และ `windows-sys` สำหรับ Windows |

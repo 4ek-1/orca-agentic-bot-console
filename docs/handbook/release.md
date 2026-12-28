@@ -14,7 +14,7 @@ Release นี้รองรับเฉพาะ Windows (ตัวติด�
 
 ```sh
 npm run tauri:build:unsigned   # ทดสอบ build ท้องถิ่น ไม่ต้องมี key
-npm run tauri:build            # release build เปิด updater artifacts
+npm run tauri:build            # สร้างและเซ็นในคำสั่งเดียว ต้องมี key
 ```
 
 `tauri:build` จะหยุดทันทีถ้าไม่มี `TAURI_SIGNING_PRIVATE_KEY` และ script จะ remap path ของ home
@@ -43,9 +43,11 @@ pin หลังเซ็น executable เท่านั้น.
 
 ทำตามหัวข้อ **“Owner: signing a release” ใน `README.md`** เท่านั้น (ไม่คัดลอก secret มาที่นี่):
 
-- ตั้ง `TAURI_SIGNING_PRIVATE_KEY` และ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` จาก key ที่เก็บ **นอก repo**
-- build ได้ `Orca Agentic Bot Console_<version>_x64-setup.exe` + `….exe.sig` (Tauri v2 เซ็น `.exe` โดยตรง **ไม่มี `.nsis.zip`**); ห้ามแก้/ย้ายต้นฉบับ
-- GitHub แทนช่องว่างในชื่อ asset ด้วยจุด จึงคัดลอกเป็น `Orca-Agentic-Bot-Console_<version>_x64-setup.exe` (+ `.sig`) ที่ไม่มีช่องว่าง ตรวจ SHA-256 ตรงต้นฉบับ แล้วใช้ชื่อนี้ใน URL
+- สร้างด้วย `npm run tauri:build:unsigned` (ไม่ใช้กุญแจ) ได้ `Orca Agentic Bot Console_<version>_x64-setup.exe`; ห้ามแก้/ย้ายต้นฉบับ
+- เซ็นสำเนาใน staging ด้วย `cargo tauri signer sign --private-key-path … --app-version <version> …` ได้ `….exe.sig` (Tauri v2 เซ็น `.exe` โดยตรง **ไม่มี `.nsis.zip`**).
+  บอทที่เจ้าของสั่งรันคำสั่งนี้ได้ แต่ส่งได้แค่ที่อยู่ไฟล์กุญแจ ห้ามเปิด พิมพ์ คัดลอก ย้าย หรือส่งกุญแจกับรหัส ถ้าต้องมีคนพิมพ์รหัสให้หยุดแล้วให้เจ้าของรันเอง
+- ตรวจด้วย `node tools/check-installer.mjs <setup.exe>`: ก่อนเซ็นใช้ `--app <orca-console.exe>` (ไม่มี path ของผู้สร้าง), หลังเซ็นใช้ `--signed <version>` (ลายเซ็นตรงกับ public key ใน `tauri.conf.json` และตรงเลขรุ่น)
+- GitHub แทนช่องว่างในชื่อ asset ด้วยจุด จึงคัดลอกเป็น `Orca-Agentic-Bot-Console_<version>_x64-setup.exe` ที่ไม่มีช่องว่างตั้งแต่ก่อนเซ็น ตรวจ SHA-256 ตรงต้นฉบับ แล้วใช้ชื่อนี้ใน URL
   (`#label` ของ `gh release upload` เปลี่ยนแค่ป้ายแสดงผล ไม่ใช่ชื่อ asset)
 - สร้าง `latest.json` (static manifest: `version`, `notes`, `pub_date`, `platforms["windows-x86_64"].{signature,url}`);
   `signature` = **เนื้อหา** ไฟล์ `.sig`, `url` = `https://github.com/4ek-1/orca-agentic-bot-console/releases/download/v<version>/Orca-Agentic-Bot-Console_<version>_x64-setup.exe`

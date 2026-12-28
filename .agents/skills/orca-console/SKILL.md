@@ -36,8 +36,10 @@ npm run build && npm run tauri:dev   # desktop dev (ต้องมี Rust + VS
 npm test                  # build + node --test ไฟล์ทั้งหมด (ดู package.json test:all)
 cd src-tauri && cargo test           # Rust tests (จำนวนขึ้นกับ target/cfg)
 npm run tauri:build:unsigned   # local installer, no signing key
-npm run tauri:build            # signed release, needs TAURI_SIGNING_PRIVATE_KEY
-# Release: output is Orca Agentic Bot Console_<v>_x64-setup.exe + .exe.sig (no .nsis.zip). Copy to a no-space name
+npm run tauri:build            # build and sign in one go (needs TAURI_SIGNING_PRIVATE_KEY)
+# Release: build with tauri:build:unsigned, then sign the copy on the owner's PC with `cargo tauri signer sign --private-key-path`.
+# An agent may run it when the owner says so, but never opens, prints, copies or sends the key or its password; if a password must be typed, stop. Check with node tools/check-installer.mjs (--app before, --signed <v> after).
+# Output is Orca Agentic Bot Console_<v>_x64-setup.exe + .exe.sig (no .nsis.zip). Copy to a no-space name before signing
 # (GitHub turns spaces into dots), latest.json platforms["windows-x86_64"] = {signature: .sig CONTENT, url: .../releases/download/v<v>/Orca-Agentic-Bot-Console_<v>_x64-setup.exe}.
 # Upload 3 files to Release v<v>. Before a release run the in-app update rehearsal on Windows: node tools/update-rehearsal.mjs. See docs/handbook/release.md
 ```

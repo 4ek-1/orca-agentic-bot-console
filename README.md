@@ -354,17 +354,17 @@ use schema version 2. Rejected input reports a stable `diagnostic` with
 
 ## Owner: signing a release
 
-ทำใน PowerShell ที่ repo root และเก็บ private key **นอก repo** เสมอ:
+เก็บ private key **นอก repo** เสมอ. สร้างตัวติดตั้งก่อนโดยไม่ใช้กุญแจ แล้วค่อยเซ็นไฟล์ที่เสร็จแล้วบนเครื่องของเจ้าของ เจ้าของหรือบอทที่เจ้าของสั่งเป็นคนรันได้ โดยส่งให้โปรแกรมเซ็นแค่ที่อยู่ไฟล์กุญแจ ห้ามเปิด พิมพ์ คัดลอก หรือส่งกุญแจกับรหัส:
 
-1. `$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw "<ไฟล์ private key ที่เก็บนอก repo>"`
-2. `$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '<passphrase>'`
-3. `$env:RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=/build"` (ถ้ารันผ่าน `npm run tauri:build` สคริปต์ตั้งค่านี้ให้แล้ว)
-4. `npm run build`
-5. `cargo tauri build` (หรือ `npm run tauri:build` ซึ่งเปิด `createUpdaterArtifacts`)
-6. ไฟล์ผลลัพธ์อยู่ใน `src-tauri/target/release/bundle/nsis/`: `Orca Agentic Bot Console_<version>_x64-setup.exe` และ `Orca Agentic Bot Console_<version>_x64-setup.exe.sig`
-   (Tauri v2 เซ็นไฟล์ `.exe` โดยตรง จึง **ไม่มี** `.nsis.zip`) — อย่าแก้/ย้ายไฟล์ต้นฉบับ ให้ **คัดลอก** ไปโฟลเดอร์ staging นอก repo
+1. `npm run tauri:build:unsigned` ได้ `src-tauri/target/release/bundle/nsis/Orca Agentic Bot Console_<version>_x64-setup.exe` — อย่าแก้/ย้ายไฟล์ต้นฉบับ
+2. **คัดลอก** ไปโฟลเดอร์ staging นอก repo ด้วยชื่อที่ไม่มีช่องว่าง (ข้อ 7) แล้วตรวจ SHA-256 ให้ตรงกับต้นฉบับ
+3. `node tools/check-installer.mjs "<staging>\<ไฟล์>.exe" --app src-tauri/target/release/orca-console.exe` ต้องไม่มี FAIL (ดูขนาด SHA-256 และว่าไม่มี path ของผู้สร้างติดไป)
+4. เซ็น โดยห้ามใส่รหัสในคำสั่ง แชต หรือ log (ถ้ากุญแจมีรหัสและเครื่องไม่ได้ตั้งไว้ก่อน เจ้าของต้องรันเอง โปรแกรมจะถามรหัสในหน้าต่างนั้น):
+   `cargo tauri signer sign --private-key-path "<ไฟล์ private key ที่เก็บนอก repo>" --app-version <version> "<staging>\<ไฟล์>.exe"`
+5. ได้ `<ไฟล์>.exe.sig` ข้างกัน (Tauri v2 เซ็นไฟล์ `.exe` โดยตรง จึง **ไม่มี** `.nsis.zip`)
+6. `node tools/check-installer.mjs "<staging>\<ไฟล์>.exe" --signed <version>` ต้องไม่มี FAIL. หลังจากนี้ห้ามแก้ไฟล์
 7. **ชื่อ asset:** GitHub เปลี่ยนช่องว่างในชื่อไฟล์ที่อัปโหลดเป็นจุด (`Orca Agentic Bot Console_…` → `Orca.Agentic.Bot.Console_…`) ดังนั้นให้ตั้งชื่อสำเนาแบบไม่มีช่องว่าง
-   `Orca-Agentic-Bot-Console_<version>_x64-setup.exe` และ `Orca-Agentic-Bot-Console_<version>_x64-setup.exe.sig` แล้วตรวจ SHA-256 ของสำเนาให้ตรงกับต้นฉบับ
+   `Orca-Agentic-Bot-Console_<version>_x64-setup.exe` ตั้งแต่ก่อนเซ็น
    (`gh release upload "<file>#<label>"` เปลี่ยนแค่ป้ายแสดงผล ไม่เปลี่ยนชื่อ asset จึงไม่ใช้วิธีนั้น)
 8. สร้าง `latest.json` ใน staging ในรูปแบบ (แอปอ่านรูปแบบ static manifest ของ Tauri v2 และหา key `windows-x86_64`):
    `{ "version": "<version>", "notes": "<notes>", "pub_date": "<ISO-8601 UTC>", "platforms": { "windows-x86_64": { "signature": "<เนื้อหาในไฟล์ .sig>", "url": "https://github.com/<owner>/orca-agentic-bot-console/releases/download/v<version>/Orca-Agentic-Bot-Console_<version>_x64-setup.exe" } } }`
@@ -375,7 +375,7 @@ use schema version 2. Rejected input reports a stable `diagnostic` with
    — อัปโหลด 3 ไฟล์นี้เข้า Release `v<version>` (แอปตรวจ endpoint `https://github.com/4ek-1/orca-agentic-bot-console/releases/latest/download/latest.json` ตาม `tauri.conf.json`)
 10. ก่อนปล่อย รัน `node tools/update-rehearsal.mjs` บน Windows ให้ผ่านครบ (H5-5: อัปเดตไม่ลบข้อมูล และไฟล์ที่ถูกแก้ถูกปฏิเสธ)
 
-build ท้องถิ่นที่ไม่ต้องใช้ key ใช้ `npm run tauri:build:unsigned` (ตั้ง `createUpdaterArtifacts: false`)
+`npm run tauri:build` ยังสร้างและเซ็นในคำสั่งเดียวได้ แต่ต้องตั้ง `TAURI_SIGNING_PRIVATE_KEY` ในหน้าต่างที่รัน ตัวติดตั้งจากสองวิธีมีโปรแกรมเหมือนกัน ต่างกันแค่ใครเป็นคนสร้างไฟล์ `.sig`
 
 ก่อน bundle ขั้น `beforeBundleCommand` จะรัน `node scripts/oabc-swap-helper-pin.mjs src-tauri/target/release/orca-console.exe` เพื่อสร้าง `oabc-swap-helper-pin.json` (gitignored ไม่ commit) จาก release executable ที่ build จริง แล้ว bundle เป็น `server/oabc-swap-helper-pin.json` ให้ desktop shell ตรวจ swap-helper pin ตรงกับ helper ของตัวเอง. `scripts/tauri-build.mjs` ส่ง `--no-binary-patching` ให้ `cargo tauri build` เสมอ เพื่อปิดการแก้ bundle-type marker ของ bundler หลัง hook (ไม่ส่ง `--no-sign` เพราะจะข้ามการเซ็น updater `.sig` ด้วย) จึงรับประกันว่า executable ที่ติดตั้งตรงกับ pin; ถ้ามีการตั้ง Authenticode signing (`bundle.windows.certificateThumbprint`/`signCommand` — ใน `tauri.conf.json`, `tauri.windows.conf.json` หรือ CLI `--config`/`-c` รวมถึงไฟล์ที่ชี้ไป) launcher จะปฏิเสธก่อน build เพราะ signing เปลี่ยน executable หลัง `beforeBundleCommand` (ต้องสร้าง pin หลังเซ็นถ้าจะเปิดใช้ภายหลัง)
 
