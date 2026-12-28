@@ -237,6 +237,12 @@ test('renderer substitutes the verified launcher path and preserves symbolic tok
   assert.equal(soul.includes('node_modules'), true);
   assert.equal(soul.includes('Before running recursive or destructive commands'), true);
   assert.equal(soul.includes('### Safe deletion'), true);
+  assert.equal(soul.includes('Never name PowerShell variables after built-in automatic variables (`$home`, `$pid`, `$host`, `$input`, `$args`, `$pwd`)'), true);
+  assert.equal(soul.includes('Before any delete command (`Remove-Item`, `del`, `rm`, `rd`), verify the full resolved path is non-empty and inside the intended target scope'), true);
+  assert.equal(soul.includes('never run `-Recurse` on a root, home, or unverified variable path'), true);
+  assert.equal(soul.includes('If unexpected missing files are noticed during work, stop immediately and report'), true);
+  assert.equal(soul.split('### Safe deletion').length, 2);
+  assert.equal(soul.includes('Never use `$home` as a variable name'), false);
   assert.equal(soul.includes('data/thresholds.json'), true);
   assert.equal(soul.includes('reviewerRatio` of `"1:1"'), true);
 

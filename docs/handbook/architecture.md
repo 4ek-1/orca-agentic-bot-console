@@ -96,6 +96,8 @@ Backup retention and restore planners only produce plans. Before executing a res
 
 Accepted limits for this foundation: Windows verification uses guarded path checks and no-follow file opens, but does not provide a directory-handle-relative no-follow walk against a hostile local process replacing ancestors between checks. A hand-copied local backup pack has no separate provenance proof; full manifest and payload verification proves its integrity, not where the pack came from.
 
+The locked Group 8 rules (`## Cleanup after every job`, section `### Safe deletion`) carry the central Safe deletion rule: never name PowerShell variables after built-in automatic variables or give PowerShell functions short names that collide with built-in aliases/commands; before any delete command verify the full resolved non-empty target path is inside the intended scope, use `-LiteralPath` when appropriate and never run `-Recurse` on a root, home or unverified variable path; and stop immediately and report if unexpected missing files are noticed. Changing that locked rule updates the pinned `LOCKED_GROUP_CANONICAL_SHA256`, packaged `catalog.json` and `defaults-manifest.json`.
+
 ### 2.2 Adapters (`src/adapters/`)
 
 ทุก adapter รับ `CliRunner` แบบ inject ได้ เพื่อให้เทสต์ไม่ spawn กระบวนการจริง

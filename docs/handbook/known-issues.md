@@ -1195,7 +1195,10 @@ with the opaque `backupId`. `loadRulesStore` itself still fails closed on a stal
 upgrade API is invoked; there is no HTTP route or UI for it yet, `rulesApply` stays default OFF, and it
 must be wired/validated before `rulesApply` is turned on or OABC is released. An offline owner-local CLI
 entrypoint is now available (`DATA_DIR=<folder> node dist/oabc-rules-store.js [--check|--dry-run|--apply|--restore <backupId>]`,
-default report-only; no HTTP route/UI yet).
+default report-only; no HTTP route/UI yet). The central Safe deletion rule update changes the
+locked Group 8 text and therefore the pinned `LOCKED_GROUP_CANONICAL_SHA256`, packaged `catalog.json` and
+`defaults-manifest.json`; stores seeded from earlier defaults again report `upgrade-needed` under
+`inspectInstalledRules` and need the `upgradeInstalledRules` path (or offline `--apply`) before strict loading.
 
 ## Item 363 build-order piece 2: draw gate, held forms and picker/choice focus
 

@@ -41,7 +41,7 @@ export const RULES_RENDERER_SCHEMA_VERSION = 2;
 export const LOCKED_GROUP_ID = '8';
 /** Pinned canonical SHA-256 of the locked group 8 Markdown bytes. */
 export const LOCKED_GROUP_CANONICAL_SHA256 =
-  '1330377b01b38f51972da1339c2759786cba9b0a5b911728bd54cfe105f70d53';
+  'efa06e6313ddb0f3f75a05031349d06a67efd19ec8c63e06771a178f5f41db91';
 
 export const RULES_MAX_FILE_BYTES = 1024 * 1024;
 export const RULES_MAX_FILES = 256;

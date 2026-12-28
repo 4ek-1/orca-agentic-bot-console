@@ -139,12 +139,18 @@ test('packaged defaults are provenance-verified and canonical', () => {
   };
   assert.equal(manifest.catalogSha256, defaults.catalogSha256);
   assert.equal(manifest.sourceRevision, defaults.catalogSha256);
-  // Group 8 keeps generic cleanup rules and the safe deletion rules.
+  // Group 8 keeps generic cleanup rules and the single canonical safe deletion rule.
   assert.match(defaults.groups['8'], /Remove only work that is safe to remove/);
   assert.match(defaults.groups['8'], /Commit or stash unfinished work on its own branch/);
   assert.match(defaults.groups['8'], /node_modules/);
   assert.match(defaults.groups['8'], /Before running recursive or destructive commands/);
-  assert.match(defaults.groups['8'], /Safe deletion/);
+  assert.equal(defaults.groups['8'].split('### Safe deletion').length, 2);
+  assert.deepEqual(defaults.groups['8'].split('### Safe deletion\n\n')[1].trimEnd().split('\n'), [
+    '- Never name PowerShell variables after built-in automatic variables (`$home`, `$pid`, `$host`, `$input`, `$args`, `$pwd`) or give PowerShell functions short names that collide with built-in aliases/commands (`rd`, `rm`, `del`, `ri`, `rmdir`, `erase`, `h`, `cp`, `mv`, `cat`, `ls`, `dir`, `cd`, `sc`, `sp`); use explicit `Verb-Noun` names (e.g. `Read-SafeText`).',
+    '- Before any delete command (`Remove-Item`, `del`, `rm`, `rd`), verify the full resolved path is non-empty and inside the intended target scope, use `-LiteralPath` when appropriate, and never run `-Recurse` on a root, home, or unverified variable path.',
+    '- If unexpected missing files are noticed during work, stop immediately and report — do not continue running commands.',
+  ]);
+  assert.doesNotMatch(defaults.groups['8'], /Never use `\$home` as a variable name/);
   assert.doesNotMatch(defaults.groups['8'], /owner rule/);
   assert.doesNotMatch(defaults.groups['8'], /Needs you/);
   assert.doesNotMatch(defaults.groups['8'], /git-bundles/);
@@ -386,7 +392,10 @@ test('conflict matcher returns 1-based lines and bilingual messages with literal
     th: 'เปลี่ยนกฎเดิมที่ส่งถึงเจ้าของเป็นกฎกลุ่ม 8',
   });
 
-  // Exact Group 8 text, wrong case and coordinator-role old owner text do not trigger false warnings.
+  // Exact Group 8 text (including the canonical Safe deletion rule), wrong case and
+  // coordinator-role old owner text do not trigger false warnings.
+  assert.equal(defaults.groups['8'].includes('### Safe deletion'), true);
+  assert.equal(defaults.groups['8'].includes('Never name PowerShell variables after built-in automatic variables'), true);
   const exactGroup8 = matchConflicts(bundle, {
     source: 'proposed',
     label: 'groups/8.md',

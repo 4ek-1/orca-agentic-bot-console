@@ -352,6 +352,15 @@ heading sequence and the pinned Group 8 suffix. Renderer source revisions now
 use schema version 2. Rejected input reports a stable `diagnostic` with
 `reason`, `line` and `source`; no candidate bytes are returned.
 
+The locked Group 8 cleanup rules include the central Safe deletion rules: never
+name PowerShell variables after built-in automatic variables or give PowerShell
+functions short names that collide with built-in aliases/commands; before any
+delete command verify the full resolved non-empty target path is inside the
+intended scope, use `-LiteralPath` when appropriate and never run `-Recurse` on a
+root, home or unverified variable path; and stop immediately and report if
+unexpected missing files are noticed. Updating that locked rule updates the
+packaged catalog, defaults manifest and pinned Group 8 digest.
+
 ## Owner: signing a release
 
 เก็บ private key **นอก repo** เสมอ. สร้างตัวติดตั้งก่อนโดยไม่ใช้กุญแจ แล้วค่อยเซ็นไฟล์ที่เสร็จแล้วบนเครื่องของเจ้าของ เจ้าของหรือบอทที่เจ้าของสั่งเป็นคนรันได้ โดยส่งให้โปรแกรมเซ็นแค่ที่อยู่ไฟล์กุญแจ ห้ามเปิด พิมพ์ คัดลอก หรือส่งกุญแจกับรหัส:

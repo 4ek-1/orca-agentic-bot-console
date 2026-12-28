@@ -599,7 +599,11 @@ unclosed fences and private delimiters in non-private sources. Renderer
 assembles checked pieces with `\n\n` (or `\n\n* * *\n\n` between two list
 pieces), rescans substituted pieces, runs one full-file `soul` scan on final
 bytes and verifies the expected heading sequence plus pinned Group 8 suffix
-before returning bytes, digest or revision (`rendererSchema` 2).
+before returning bytes, digest or revision (`rendererSchema` 2). The locked
+Group 8 suffix (`## Cleanup after every job`) also carries the central
+`### Safe deletion` rules (PowerShell automatic-variable/alias collision
+avoidance, verified full resolved non-empty target path before delete commands,
+and stop/report on unexpected missing files).
 
 ## Shared profile editor state (item 283 G2)
 
